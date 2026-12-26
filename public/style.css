@@ -129,6 +129,10 @@ dialog::backdrop { background: var(--color-shade); }
   table { min-width: 0; font-size: var(--text-sm); }
   th, td { padding-right: var(--space-xs); }
 }
+@media (max-width: 374px) {
+  table { font-size: 0.75rem; }
+  th, td { padding-right: 0.25rem; }
+}
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
   button[aria-busy="true"]::after { animation-duration: 3s; }
