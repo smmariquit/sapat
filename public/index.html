@@ -3,81 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
-<title>Sapat, doctor's desk</title>
+<title>Sapat, a medical certificate without the diagnosis</title>
+<meta name="description" content="A medical certificate HR can check online without learning the diagnosis.">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><a href="/">Sapat</a><span>Doctor's desk</span></header>
-<main>
-<h1>Your boss gets the dates. The diagnosis stays with your doctor.</h1>
-<p class="soft">This is a prototype with made-up patients and a made-up doctor. Please don't type real health information.</p>
-<div class="desk" style="margin-top:36px">
-<section>
-<h2>Issue a certificate</h2>
-<form id="issue">
-<label>Patient <input name="patient" maxlength="80" required value="Mia Santos"></label>
-<label class="local">Diagnosis <input name="diagnosis" maxlength="80" value="Major depressive disorder"><small>Only this browser keeps this. It's never sent with the certificate.</small></label>
-<label>Certificate <select name="kind"><option value="rest">Needs rest</option><option value="fit">Fit to work or study</option></select></label>
-<div class="dates"><label>From <input type="date" name="from" required></label><label>To <input type="date" name="to" required></label></div>
-<fieldset><legend>Work restrictions</legend>
-<label><input type="checkbox" name="restrictions" value="No night shifts" checked> No night shifts</label>
-<label><input type="checkbox" name="restrictions" value="No heavy lifting"> No heavy lifting</label>
-<label><input type="checkbox" name="restrictions" value="Work from home if possible"> Work from home if possible</label>
-<label><input type="checkbox" name="restrictions" value="Shorter hours"> Shorter hours</label>
-<label><input type="checkbox" name="restrictions" value="Extra breaks"> Extra breaks</label>
-</fieldset>
-<button>Issue certificate</button>
-<p class="error" id="error" role="alert"></p>
-</form>
-</section>
-<section>
-<h2>Issued from this desk</h2>
-<p id="compare" hidden><a class="button" target="_blank">Compare the last two</a></p>
-<ul class="list" id="list"></ul>
-</section>
+<header class="top sky"><a class="name" href="/">Sapat</a><a class="button" href="/try">Try it</a></header>
+<section class="hero sky"><div>
+<h1>Your boss gets the dates, not the diagnosis.</h1>
+<p class="lede">Sapat is a medical certificate that HR can check online. It never says what the patient has.</p>
+<div class="game">
+<h2>One of these patients has depression. The other has the flu.</h2>
+<div class="pair" id="pair"></div>
+<div class="answer" id="answer" role="status"><p>Both cards show everything HR sees. Pick the one with depression.</p></div>
 </div>
+</div></section>
+<main class="after">
+<section class="why">
+<div class="stack">
+<h2>Mia needs three days off</h2>
+<p>If her certificate says depression, she has to trust that nobody in the office talks. If it says nothing, HR wonders if she bought it online.</p>
+<p>HR only needs to know that a doctor issued it and which days it covers. With Sapat they scan the QR code and get that much. Mia sees who checked.</p>
+<p>HR can also ask about work restrictions, like no night shifts. Mia sees exactly what they'd get before she decides.</p>
+<p><a class="button" href="/try">Try it as HR and as Mia</a></p>
+</div>
+<div class="note stack">
+<p>In a 2026 survey of 2,000 Filipino workers, 77% said they'd worry about their career options if work knew they had a mental health issue.</p>
+<p class="small soft">Telus Mental Health Index, reported by The Manila Times on October 11, 2026.</p>
+</div>
+</section>
+<section>
+<h2>Who can see what</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="Who can see what">
+<table>
+<thead><tr><th scope="col">Detail</th><th scope="col">HR</th><th scope="col">Patient's page</th><th scope="col">Doctor's browser</th><th scope="col">Database</th></tr></thead>
+<tbody>
+<tr><th scope="row">Name</th><td>Initials</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Dates and purpose</th><td>Yes</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Work restrictions</th><td>If shared</td><td>Yes</td><td>Yes</td><td>Yes</td></tr>
+<tr><th scope="row">Who checked</th><td>No</td><td>Yes</td><td>Count only</td><td>Yes</td></tr>
+<tr class="key"><th scope="row">Diagnosis</th><td>No</td><td>No</td><td>Yes</td><td>No</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+<section class="stack">
+<h2>What it can't do yet</h2>
+<p>No employer has agreed to accept a certificate without a diagnosis. I'd test that first, with one HR office.</p>
+<p>SSS sickness claims need the full diagnosis. Sapat is for short absences that never become claims.</p>
+<p>HR can still look up the doctor's name and guess the specialty. Checkers also type their own company name, and nobody verifies it.</p>
+</section>
 </main>
+<footer class="foot"><p>This is a prototype. The clinic, the doctor and the patients are made up.</p><div class="row" style="gap:var(--space-md)"><a href="/v/">Check a number</a><a href="/desk">Doctor's desk</a><a href="https://github.com/smmariquit/sapat">Source code</a></div></footer>
 <script type="module">
-import { $, el, api, browserKey, dates, purpose } from "/app.js";
-const desk = { "x-desk": browserKey("desk") };
-const local = JSON.parse(localStorage.getItem("records") ?? "{}");
-const form = $("#issue");
-const iso = (offset) => { const d = new Date(Date.now() + offset * 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
-form.from.value = iso(0);
-form.to.value = iso(2);
+import { $, el, facts } from "/app.js";
+const cert = (code, patient) => ({ code, patient, kind: "rest", from: "2026-12-15", to: "2026-12-17", issued: "2026-12-15",
+  doctor: { name: "Dr. Ana Reyes", license: "0000000 (sample)", clinic: "Sample Online Clinic" } });
+const FLU = cert("7K2MQ4XT90RB", "P•••• M••••");
+const DEPRESSION = cert("C81ZN5WJ3HGE", "G•••• V••••");
 
-async function draw() {
-  const certs = await api("GET", "certs", desk);
-  $("#compare").hidden = certs.length < 2;
-  if (certs.length > 1) $("#compare a").href = `/compare#${certs[1].code},${certs[0].code}`;
-  $("#list").replaceChildren(...(certs.length ? certs.map((cert) => {
-    const mine = local[cert.code];
-    const revoke = el("button", { className: "plain", textContent: "Revoke", onclick: async () => { await api("POST", `certs/${cert.code}/revoke`, desk); draw(); } });
-    return el("li", {},
-      el("strong", { textContent: cert.patient }),
-      el("p", { className: "soft", textContent: `${purpose(cert)}, ${dates(cert)}. ${mine?.diagnosis ? `${mine.diagnosis} (only you see this).` : ""}` }),
-      el("div", { className: "row" },
-        mine && el("a", { className: "button plain", href: `/p/#${mine.key}`, target: "_blank", textContent: "Patient's copy" }),
-        el("a", { className: "button plain", href: `/v/${cert.code}`, target: "_blank", textContent: "What HR sees" }),
-        cert.status === "valid" ? revoke : el("span", { className: "error", textContent: "Revoked" })));
-  }) : [el("li", { className: "soft", textContent: "Nothing yet. Issue one for flu and one for depression, then compare what HR sees." })]));
+function guess(picked) {
+  const lucky = picked === DEPRESSION;
+  $("#answer").replaceChildren(el("div", { className: "note stack" },
+    el("p", {}, el("strong", { textContent: lucky ? "You got it, by luck." : "That one has the flu." })),
+    el("p", { textContent: "The page has nothing to go on. There's no field for the illness here, and no column for it in the database." }),
+    el("p", {}, el("a", { className: "button", href: "/try", textContent: "Check one yourself" }))));
 }
 
-form.onsubmit = async (event) => {
-  event.preventDefault();
-  $("#error").textContent = "";
-  const data = new FormData(form);
-  try {
-    const { code, key } = await api("POST", "certs", desk, {
-      patient: data.get("patient"), kind: data.get("kind"), from: data.get("from"), to: data.get("to"), restrictions: data.getAll("restrictions"),
-    });
-    local[code] = { key, diagnosis: data.get("diagnosis") };
-    localStorage.setItem("records", JSON.stringify(local));
-    await draw();
-  } catch (error) { $("#error").textContent = error.message; }
-};
-draw().catch((error) => { $("#error").textContent = error.message; });
+$("#pair").replaceChildren(...[FLU, DEPRESSION].map((sample, i) => el("article", { className: "sheet" },
+  el("div", { className: "verdict" }, el("h3", { textContent: "Matches the clinic's record" })),
+  el("div", {}, facts(sample)),
+  el("div", {}, el("button", { type: "button", className: "plain", textContent: "This one", ariaLabel: `This one, the ${i ? "second" : "first"} card, has depression`, onclick: () => guess(sample) })))));
 </script>
 </body>
 </html>

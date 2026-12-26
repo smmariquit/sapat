@@ -1,0 +1,35 @@
+:root {
+  --color-sky: oklch(0.83 0.075 230);
+  --color-sky-wash: oklch(0.955 0.018 230);
+  --color-paper: oklch(0.995 0.002 230);
+  --color-ink: oklch(0.24 0.035 250);
+  --color-ink-hover: oklch(0.34 0.045 250);
+  --color-soft: oklch(0.44 0.03 250);
+  --color-rule: oklch(0.86 0.018 240);
+  --color-field: oklch(0.58 0.025 245);
+  --color-good: oklch(0.42 0.1 155);
+  --color-good-wash: oklch(0.95 0.035 155);
+  --color-bad: oklch(0.45 0.17 27);
+  --color-bad-wash: oklch(0.95 0.03 27);
+  --color-focus: oklch(0.5 0.19 262);
+  --color-shade: oklch(0.24 0.035 250 / 0.45);
+
+  --font-body: "Sapat Sans", system-ui, sans-serif;
+
+  --text-sm: 0.875rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.3125rem;
+  --text-xl: 1.75rem;
+  --text-display: clamp(2.125rem, 1.2rem + 4vw, 4rem);
+
+  --space-xs: 0.5rem;
+  --space-sm: 0.75rem;
+  --space-md: 1.25rem;
+  --space-lg: 2rem;
+  --space-xl: 3.5rem;
+  --space-2xl: 6rem;
+
+  --radius: 6px;
+  --dur: 180ms;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}

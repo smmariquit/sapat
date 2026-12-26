@@ -3,79 +3,85 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
 <title>Your medical certificate</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header><a href="/">Sapat</a><span>Your certificate</span></header>
-<main class="narrow">
+<header class="top sky"><a class="name" href="/">Sapat</a></header>
+<main class="narrow stack">
 <p class="error" id="error" role="alert"></p>
-<div id="cert" class="paper" hidden></div>
-<div class="noprint" id="rest" hidden>
-<p class="row" style="margin-top:16px"><button class="plain" onclick="print()">Print or save as PDF</button></p>
-<h2>Who checked it</h2>
-<ul class="list" id="checks"></ul>
+<div id="rest" class="noprint" hidden>
+<h1 style="margin-bottom:var(--space-md)">Who checked it</h1>
+<ul class="list" id="viewers"></ul>
 </div>
+<div class="sheet" id="cert" hidden></div>
+<p class="noprint" id="print" hidden><button type="button" class="plain" onclick="print()">Print or save as PDF</button></p>
 </main>
+<footer class="foot"><p>This is a prototype. The clinic, the doctor and the patients are made up.</p><a href="https://github.com/smmariquit/sapat">Source code</a></footer>
 <script src="/qrcode.js"></script>
 <script type="module">
-import { $, el, api, dates, purpose, time, facts, day } from "/app.js";
+import { $, el, api, during, part, poll, facts, day, time, number } from "/app.js";
 const key = location.hash.slice(1) || sessionStorage.getItem("patient") || "";
 sessionStorage.setItem("patient", key);
 if (location.hash) history.replaceState(null, "", "/p/");
 const patient = { "x-patient": key };
-let last = "";
 
 function qr(link) {
   const code = qrcode(0, "M");
   code.addData(link);
   code.make();
   const holder = el("div");
-  holder.innerHTML = code.createSvgTag({ scalable: true, margin: 0 });
+  holder.innerHTML = code.createSvgTag({ scalable: true, margin: 0, alt: "QR code for checking this certificate" });
   return holder.firstChild;
 }
 
-async function answer(id, value) {
-  await api("POST", `requests/${id}`, patient, { answer: value });
-  draw();
+function looked(looks) {
+  if (looks.length < 2) return looks.length ? `Looked on ${time(looks[0])}.` : "";
+  return `Looked ${looks.length} times, last on ${time(looks[0])}.`;
 }
 
-function check(cert, item) {
-  const asks = cert.restrictions.length ? cert.restrictions.join(", ").toLowerCase() : "that you have none";
+function viewer(cert, item) {
+  const asks = cert.restrictions.length ? `"${cert.restrictions.join(", ")}"` : `"There are no work restrictions"`;
   const say = {
-    pending: `They're asking about work restrictions. If you share, they'll see this (${asks}).`,
-    approved: `You shared your work restrictions (${asks}).`,
+    pending: `They're asking about work restrictions. If you share, they'll see ${asks} and nothing else.`,
+    approved: `They can see ${asks}.`,
     denied: "You kept your work restrictions private.",
   }[item.request];
+  const answer = (label, value, plain) => {
+    const button = el("button", { type: "button", className: plain ? "plain" : "", textContent: label, onclick: () =>
+      during(button, async () => { await api("POST", `requests/${item.id}`, patient, { answer: value }); await draw(); }) });
+    return button;
+  };
   return el("li", {},
-    el("strong", { textContent: item.org }),
-    el("p", { className: "soft", textContent: `Checked ${time(item.checked_at)}` }),
+    el("h2", { textContent: item.org }),
+    el("p", { className: "soft", textContent: looked(item.looks) }),
     say && el("p", { textContent: say }),
     item.request && el("div", { className: "row" },
-      item.request !== "approved" && el("button", { textContent: "Share", onclick: () => answer(item.id, "approved") }),
-      item.request !== "denied" && el("button", { className: "plain", textContent: item.request === "approved" ? "Stop sharing" : "Keep private", onclick: () => answer(item.id, "denied") })));
+      item.request !== "approved" && answer("Share", "approved"),
+      item.request !== "denied" && answer(item.request === "approved" ? "Stop sharing" : "Keep private", "denied", true)));
 }
 
 async function draw() {
   const cert = await api("GET", "patient", patient);
-  const state = JSON.stringify(cert);
-  if (state === last) return;
-  last = state;
-  const link = `${location.origin}/v/${cert.code}`;
-  $("#cert").replaceChildren(
-    el("h2", { textContent: "Medical certificate" }),
-    ...(cert.status === "revoked" ? [el("p", { className: "error", textContent: "Your doctor revoked this certificate." })] : []),
-    facts([["Patient", cert.patient], ["Purpose", purpose(cert)], ["Dates", dates(cert)], ["Doctor", cert.doctor.name], ["PRC license", cert.doctor.license], ["Issued", day(cert.issued)]]),
-    qr(link),
-    el("p", { className: "soft", textContent: "Scan to check this certificate. It won't show the diagnosis." }));
-  $("#checks").replaceChildren(...(cert.checks.length ? cert.checks.map((item) => check(cert, item)) : [el("li", { className: "soft", textContent: "Nobody yet." })]));
-  $("#cert").hidden = $("#rest").hidden = false;
+  part($("#cert"), [cert.code, cert.status], () => [
+    el("div", { className: `verdict ${cert.status}` },
+      el("h2", { textContent: "Medical certificate" }),
+      cert.status === "cancelled" && el("p", { textContent: `Your doctor cancelled this on ${day(cert.cancelled)}.` })),
+    el("div", {}, facts(cert)),
+    cert.status === "valid" && el("div", { className: "qr" }, qr(`${location.origin}/v/${cert.code}`),
+      el("div", { style: "flex:1 1 11rem" },
+        el("p", { textContent: "HR scans this to check it. They won't see a diagnosis." }),
+        el("p", { className: "small soft", textContent: `They can also type ${number(cert.code)} at ${location.host}/v/` })))]);
+  part($("#viewers"), cert.viewers, () => (cert.viewers.length ? cert.viewers.map((item) => viewer(cert, item))
+    : el("li", { className: "soft", textContent: "Nobody has checked it yet. When someone does, their name shows up here." })));
+  $("#cert").hidden = $("#rest").hidden = $("#print").hidden = false;
 }
 
 const tick = () => draw().then(() => { $("#error").textContent = ""; }, (error) => { $("#error").textContent = error.message; });
 tick();
-setInterval(tick, 2000);
+poll(tick);
 </script>
 </body>
 </html>

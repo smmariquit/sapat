@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sapat, doctor's desk</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top sky"><a class="name" href="/">Sapat</a><a class="button plain" href="/try">Try it as HR</a></header>
+<main>
+<form id="signin" class="narrow" style="max-width:24rem" hidden>
+<h1>Sign in to the clinic desk</h1>
+<label>Clinic passphrase <input type="password" name="passphrase" required autocomplete="current-password"></label>
+<button>Sign in</button>
+<p class="error" id="signin-error" role="alert"></p>
+<p class="soft">Just looking? <a href="/desk">Open the practice desk</a>. It needs no passphrase.</p>
+</form>
+<div id="work" hidden>
+<h1 id="title">Practice desk</h1>
+<p class="soft" id="about" style="margin-top:var(--space-xs)">You're the doctor of a made-up clinic that only this browser can open. It's cleared after 7 days.</p>
+<div class="desk">
+<section>
+<h2>Issue a certificate</h2>
+<form id="issue">
+<label id="patient">Patient </label>
+<label>Diagnosis <input name="diagnosis" maxlength="80" autocomplete="off"><span class="hint">This stays in your browser. The server never gets it.</span></label>
+<label>Purpose <select name="kind"><option value="rest">Needs rest</option><option value="fit">Fit to work or study</option></select></label>
+<div class="dates"><label>From <input type="date" name="from" required></label><label>To <input type="date" name="to" required></label></div>
+<fieldset><legend>Work restrictions</legend>
+<label><input type="checkbox" name="restrictions" value="No night shifts"> No night shifts</label>
+<label><input type="checkbox" name="restrictions" value="No heavy lifting"> No heavy lifting</label>
+<label><input type="checkbox" name="restrictions" value="Work from home if possible"> Work from home if possible</label>
+<label><input type="checkbox" name="restrictions" value="Shorter hours"> Shorter hours</label>
+<label><input type="checkbox" name="restrictions" value="Extra breaks"> Extra breaks</label>
+</fieldset>
+<p class="error" id="error" role="alert"></p>
+<button>Issue certificate</button>
+</form>
+</section>
+<section>
+<h2>Issued</h2>
+<ul class="list" id="list"></ul>
+<p id="out" hidden style="margin-top:var(--space-md)"><button type="button" class="plain">Sign out</button></p>
+</section>
+</div>
+</div>
+</main>
+<dialog id="sure" aria-labelledby="sure-title">
+<div class="stack">
+<h2 id="sure-title">Cancel this certificate?</h2>
+<p>Anyone who checks it will be told not to accept it. You can't undo this.</p>
+<p class="error" id="sure-error" role="alert"></p>
+<div class="row"><button type="button" class="danger" id="yes">Cancel certificate</button><button type="button" class="plain" id="no" autofocus>Keep it</button></div>
+</div>
+</dialog>
+<footer class="foot"><p>This is a prototype. The clinic, the doctor and the patients are made up.</p><a href="https://github.com/smmariquit/sapat">Source code</a></footer>
+<script type="module">
+import { $, el, api, during, practiceCerts, saved, save, dates, purpose, PRACTICE } from "/app.js";
+import { ROSTER } from "/roster.js";
+const clinic = location.search === "?clinic";
+const store = clinic ? "clinic" : "practice";
+const desk = clinic ? {} : PRACTICE;
+const form = $("#issue");
+let cancelling;
+
+const iso = (offset) => { const d = new Date(Date.now() + offset * 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+form.from.value = iso(0);
+form.to.value = iso(2);
+form.from.onchange = () => { if (form.to.value < form.from.value) form.to.value = form.from.value; };
+
+$("#patient").append(clinic ? el("input", { name: "patient", maxLength: 80, required: true, autocomplete: "off" })
+  : el("select", { name: "patient" }, ...ROSTER.map((p) => el("option", { value: p.name, textContent: p.name }))));
+if (!clinic) {
+  const fill = () => { form.diagnosis.value = ROSTER.find((p) => p.name === form.patient.value).diagnosis; };
+  form.patient.value = "Jun Bautista";
+  form.patient.onchange = fill;
+  fill();
+}
+
+function item(cert) {
+  const mine = saved(store)[cert.code];
+  const cancel = el("button", { type: "button", className: "plain", textContent: "Cancel", ariaLabel: `Cancel ${cert.patient}'s certificate`,
+    onclick: () => { cancelling = cert.code; $("#sure-error").textContent = ""; $("#sure").showModal(); } });
+  return el("li", {},
+    el("h3", { textContent: cert.patient }),
+    el("p", { textContent: `${purpose(cert)}, ${dates(cert)}` }),
+    mine?.diagnosis && el("p", { className: "soft", textContent: `${mine.diagnosis} (only in this browser)` }),
+    el("p", { className: "soft small", textContent: cert.viewers === 1 ? "Checked by 1 person" : cert.viewers ? `Checked by ${cert.viewers} people` : "Not checked yet" }),
+    el("div", { className: "row" },
+      mine && el("a", { className: "button plain", href: `/p/#${mine.key}`, target: "_blank", rel: "opener", textContent: "Patient's copy" }),
+      el("a", { className: "button plain", href: `/v/${cert.code}`, target: "_blank", textContent: "What HR sees" }),
+      cert.status === "valid" ? cancel : el("span", { className: "tag", textContent: "Cancelled" })));
+}
+
+async function draw() {
+  try {
+    const certs = clinic ? await api("GET", "certs", desk) : await practiceCerts();
+    $("#list").replaceChildren(...(certs.length ? certs.map(item) : [el("li", { className: "soft", textContent: "Nothing yet. Issue a certificate and it shows up here." })]));
+    $("#signin").hidden = true;
+    $("#work").hidden = false;
+  } catch (error) {
+    if (error.status !== 401) { $("#work").hidden = false; throw error; }
+    $("#work").hidden = true;
+    $("#signin").hidden = false;
+  }
+}
+
+if (clinic) {
+  $("#title").textContent = "Clinic desk";
+  $("#about").textContent = "This is a prototype. Please don't type a real patient's details.";
+  $("#out").hidden = false;
+}
+$("#out button").onclick = async () => { await api("DELETE", "session"); draw(); };
+$("#signin").onsubmit = (event) => {
+  event.preventDefault();
+  during(event.submitter, async () => { await api("POST", "session", {}, { passphrase: event.target.passphrase.value }); event.target.reset(); await draw(); }, $("#signin-error"));
+};
+form.onsubmit = (event) => {
+  event.preventDefault();
+  const data = new FormData(form);
+  during(event.submitter, async () => {
+    const patient = data.get("patient");
+    const { code, key } = await api("POST", "certs", desk, { patient, kind: data.get("kind"), from: data.get("from"), to: data.get("to"), restrictions: data.getAll("restrictions") });
+    save(store, { ...saved(store), [code]: { key, patient, diagnosis: data.get("diagnosis") } });
+    await draw();
+    $("#list h3")?.scrollIntoView({ block: "nearest" });
+  });
+};
+$("#no").onclick = () => $("#sure").close();
+$("#yes").onclick = (event) => during(event.currentTarget, async () => { await api("POST", `certs/${cancelling}/cancel`, desk); $("#sure").close(); await draw(); }, $("#sure-error"));
+draw().catch((error) => { $("#error").textContent = error.message; });
+</script>
+</body>
+</html>

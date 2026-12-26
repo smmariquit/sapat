@@ -6,6 +6,6 @@
   "scripts": {
     "db": "wrangler d1 execute sapat --local --file schema.sql",
     "dev": "wrangler dev --port 8790",
-    "test": "node test/flow.mjs"
+    "test": "node --env-file-if-exists=.dev.vars test/flow.mjs"
   }
 }

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Try Sapat as HR and as the patient</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="top sky"><a class="name" href="/">Sapat</a><a class="button plain" href="/desk">Doctor&#39;s desk</a></header>
+<main>
+<div class="try-head">
+<div class="stack">
+<h1>Be HR, then be the patient</h1>
+<ol class="steps">
+<li>As HR, type any company name and check the certificate.</li>
+<li>Ask about work restrictions.</li>
+<li>Answer as the patient and watch what HR sees change.</li>
+</ol>
+</div>
+<div class="row">
+<label>Patient <select id="who"></select></label>
+</div>
+</div>
+<p class="error" id="error" role="alert"></p>
+<div class="windows" id="windows">
+<section><h2>What HR sees</h2><iframe id="hr" title="What HR sees"></iframe></section>
+<section><h2 id="whose">What the patient sees</h2><iframe id="patient" title="What the patient sees"></iframe></section>
+</div>
+<div class="row" style="margin-top:var(--space-lg)">
+<button type="button" class="plain" id="cancel">Cancel it as the doctor</button>
+<button type="button" class="plain" id="again">Start over with new certificates</button>
+</div>
+</main>
+<footer class="foot"><p>This is a prototype. The clinic, the doctor and the patients are made up.</p><a href="https://github.com/smmariquit/sapat">Source code</a></footer>
+<script type="module">
+import { $, el, api, during, newPractice, practiceCerts, saved, PRACTICE } from "/app.js";
+let certs = [];
+
+for (const frame of [$("#hr"), $("#patient")]) {
+  frame.onload = () => {
+    const body = frame.contentDocument?.body;
+    if (body) new ResizeObserver(() => { frame.style.height = `${body.offsetHeight + 2}px`; }).observe(body);
+  };
+}
+
+function open() {
+  const cert = certs.find((c) => c.code === $("#who").value);
+  const first = cert.patient.split(" ")[0];
+  $("#whose").textContent = `What ${first} sees`;
+  // The query makes the frame reload, since a new hash alone wouldn't.
+  $("#hr").src = `/v/${cert.code}`;
+  $("#patient").src = `/p/?${cert.code}#${saved("practice")[cert.code].key}`;
+  $("#cancel").disabled = cert.status === "cancelled";
+}
+
+async function start() {
+  certs = (await practiceCerts()).filter((cert) => saved("practice")[cert.code]);
+  $("#who").replaceChildren(...certs.map((cert) => el("option", { value: cert.code, textContent: cert.patient })));
+  const wanted = certs.find((c) => c.code === location.hash.slice(1)) ?? certs.find((c) => c.patient === "Mia Santos" && c.status === "valid") ?? certs[0];
+  $("#who").value = wanted.code;
+  open();
+}
+
+$("#who").onchange = open;
+$("#again").onclick = (event) => during(event.currentTarget, async () => { history.replaceState(null, "", "/try"); await newPractice(); await start(); });
+$("#cancel").onclick = async (event) => {
+  const button = event.currentTarget;
+  const code = $("#who").value;
+  await during(button, async () => {
+    await api("POST", `certs/${code}/cancel`, PRACTICE);
+    certs.find((c) => c.code === code).status = "cancelled";
+  });
+  button.disabled = certs.find((c) => c.code === $("#who").value).status === "cancelled";
+};
+start().catch((error) => { $("#error").textContent = error.message; });
+</script>
+</body>
+</html>
