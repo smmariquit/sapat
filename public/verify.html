@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Check a certificate</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><a href="/">Sapat</a><span>Certificate check</span></header>
+<main class="narrow">
+<form id="who" hidden>
+<h1>Who's checking?</h1>
+<p>The patient will see this name and the time you checked.</p>
+<label>Company or school <input name="org" maxlength="80" required autocomplete="organization"></label>
+<button>Check certificate</button>
+</form>
+<div id="result" hidden></div>
+<p class="error" id="error" role="alert"></p>
+</main>
+<script type="module">
+import { $, el, api, browserKey, dates, purpose, facts, day } from "/app.js";
+const code = location.pathname.split("/")[2];
+const viewer = { "x-viewer": browserKey("viewer") };
+let last = "";
+
+function show(cert) {
+  const state = JSON.stringify(cert);
+  if (state === last) return;
+  last = state;
+  const valid = cert.status === "valid";
+  const shared = cert.restrictions && (cert.restrictions.length ? `${cert.restrictions.join(", ")}.` : "No work restrictions.");
+  const ask = {
+    pending: () => [el("p", { textContent: "You asked about work restrictions. The patient hasn't answered yet." })],
+    denied: () => [el("p", { textContent: "The patient chose not to share work restrictions." })],
+    approved: () => [el("strong", { textContent: "Shared by the patient" }), el("p", { textContent: shared })],
+  }[cert.request] ?? (() => [
+    el("p", { textContent: "Need to adjust their work? You can ask the patient about work restrictions." }),
+    el("button", { className: "plain", textContent: "Ask the patient", onclick: async () => { await api("POST", `verify/${code}/ask`, viewer); refresh(); } })]);
+  $("#result").replaceChildren(
+    el("div", { className: `verdict ${cert.status}` },
+      el("h1", { textContent: valid ? "Real certificate" : "Revoked" }),
+      el("p", { textContent: valid ? "Make sure these details match the copy you were given." : `The doctor cancelled this on ${day(cert.revoked)}. Don't accept it.` })),
+    facts([["Patient", cert.patient], ["Purpose", purpose(cert)], ["Dates", dates(cert)], ["Doctor", cert.doctor.name], ["PRC license", cert.doctor.license], ["Issued", day(cert.issued)]]),
+    ...(valid ? [el("div", { className: "ask" }, ...ask())] : []),
+    el("p", { className: "soft", style: "margin-top:20px", textContent: "This page can't show a diagnosis. The certificate doesn't have one." }));
+  $("#who").hidden = true;
+  $("#result").hidden = false;
+}
+
+const refresh = () => api("GET", `verify/${code}`, viewer).then((cert) => { $("#error").textContent = ""; show(cert); }, (error) => {
+  if (error.status === 403) $("#who").hidden = false;
+  else $("#error").textContent = error.status === 404 ? "Not a real certificate. No certificate has this code." : error.message;
+});
+$("#who").onsubmit = async (event) => {
+  event.preventDefault();
+  try { show(await api("POST", `verify/${code}`, viewer, { org: event.target.org.value })); }
+  catch (error) { $("#error").textContent = error.message; }
+};
+refresh();
+setInterval(() => { if (last) refresh(); }, 2000);
+</script>
+</body>
+</html>

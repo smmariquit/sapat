@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Compare two certificates</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><a href="/">Sapat</a><span>What HR sees</span></header>
+<main>
+<h1>Can you tell what either patient has?</h1>
+<p>Both pages are exactly what HR sees after scanning.</p>
+<div class="pair" id="pair"></div>
+</main>
+<script type="module">
+import { $, el } from "/app.js";
+$("#pair").replaceChildren(...location.hash.slice(1).split(",").filter((code) => /^[\w-]{12}$/.test(code)).slice(0, 2)
+  .map((code, i) => el("iframe", { src: `/v/${code}`, title: `Certificate ${i + 1}` })));
+</script>
+</body>
+</html>

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Sapat, doctor's desk</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><a href="/">Sapat</a><span>Doctor's desk</span></header>
+<main>
+<h1>Your boss gets the dates. The diagnosis stays with your doctor.</h1>
+<p class="soft">This is a prototype with made-up patients and a made-up doctor. Please don't type real health information.</p>
+<div class="desk" style="margin-top:36px">
+<section>
+<h2>Issue a certificate</h2>
+<form id="issue">
+<label>Patient <input name="patient" maxlength="80" required value="Mia Santos"></label>
+<label class="local">Diagnosis <input name="diagnosis" maxlength="80" value="Major depressive disorder"><small>Only this browser keeps this. It's never sent with the certificate.</small></label>
+<label>Certificate <select name="kind"><option value="rest">Needs rest</option><option value="fit">Fit to work or study</option></select></label>
+<div class="dates"><label>From <input type="date" name="from" required></label><label>To <input type="date" name="to" required></label></div>
+<fieldset><legend>Work restrictions</legend>
+<label><input type="checkbox" name="restrictions" value="No night shifts" checked> No night shifts</label>
+<label><input type="checkbox" name="restrictions" value="No heavy lifting"> No heavy lifting</label>
+<label><input type="checkbox" name="restrictions" value="Work from home if possible"> Work from home if possible</label>
+<label><input type="checkbox" name="restrictions" value="Shorter hours"> Shorter hours</label>
+<label><input type="checkbox" name="restrictions" value="Extra breaks"> Extra breaks</label>
+</fieldset>
+<button>Issue certificate</button>
+<p class="error" id="error" role="alert"></p>
+</form>
+</section>
+<section>
+<h2>Issued from this desk</h2>
+<p id="compare" hidden><a class="button" target="_blank">Compare the last two</a></p>
+<ul class="list" id="list"></ul>
+</section>
+</div>
+</main>
+<script type="module">
+import { $, el, api, browserKey, dates, purpose } from "/app.js";
+const desk = { "x-desk": browserKey("desk") };
+const local = JSON.parse(localStorage.getItem("records") ?? "{}");
+const form = $("#issue");
+const iso = (offset) => { const d = new Date(Date.now() + offset * 864e5); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+form.from.value = iso(0);
+form.to.value = iso(2);
+
+async function draw() {
+  const certs = await api("GET", "certs", desk);
+  $("#compare").hidden = certs.length < 2;
+  if (certs.length > 1) $("#compare a").href = `/compare#${certs[1].code},${certs[0].code}`;
+  $("#list").replaceChildren(...(certs.length ? certs.map((cert) => {
+    const mine = local[cert.code];
+    const revoke = el("button", { className: "plain", textContent: "Revoke", onclick: async () => { await api("POST", `certs/${cert.code}/revoke`, desk); draw(); } });
+    return el("li", {},
+      el("strong", { textContent: cert.patient }),
+      el("p", { className: "soft", textContent: `${purpose(cert)}, ${dates(cert)}. ${mine?.diagnosis ? `${mine.diagnosis} (only you see this).` : ""}` }),
+      el("div", { className: "row" },
+        mine && el("a", { className: "button plain", href: `/p/#${mine.key}`, target: "_blank", textContent: "Patient's copy" }),
+        el("a", { className: "button plain", href: `/v/${cert.code}`, target: "_blank", textContent: "What HR sees" }),
+        cert.status === "valid" ? revoke : el("span", { className: "error", textContent: "Revoked" })));
+  }) : [el("li", { className: "soft", textContent: "Nothing yet. Issue one for flu and one for depression, then compare what HR sees." })]));
+}
+
+form.onsubmit = async (event) => {
+  event.preventDefault();
+  $("#error").textContent = "";
+  const data = new FormData(form);
+  try {
+    const { code, key } = await api("POST", "certs", desk, {
+      patient: data.get("patient"), kind: data.get("kind"), from: data.get("from"), to: data.get("to"), restrictions: data.getAll("restrictions"),
+    });
+    local[code] = { key, diagnosis: data.get("diagnosis") };
+    localStorage.setItem("records", JSON.stringify(local));
+    await draw();
+  } catch (error) { $("#error").textContent = error.message; }
+};
+draw().catch((error) => { $("#error").textContent = error.message; });
+</script>
+</body>
+</html>

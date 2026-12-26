@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Your medical certificate</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><a href="/">Sapat</a><span>Your certificate</span></header>
+<main class="narrow">
+<p class="error" id="error" role="alert"></p>
+<div id="cert" class="paper" hidden></div>
+<div class="noprint" id="rest" hidden>
+<p class="row" style="margin-top:16px"><button class="plain" onclick="print()">Print or save as PDF</button></p>
+<h2>Who checked it</h2>
+<ul class="list" id="checks"></ul>
+</div>
+</main>
+<script src="/qrcode.js"></script>
+<script type="module">
+import { $, el, api, dates, purpose, time, facts, day } from "/app.js";
+const key = location.hash.slice(1) || sessionStorage.getItem("patient") || "";
+sessionStorage.setItem("patient", key);
+if (location.hash) history.replaceState(null, "", "/p/");
+const patient = { "x-patient": key };
+let last = "";
+
+function qr(link) {
+  const code = qrcode(0, "M");
+  code.addData(link);
+  code.make();
+  const holder = el("div");
+  holder.innerHTML = code.createSvgTag({ scalable: true, margin: 0 });
+  return holder.firstChild;
+}
+
+async function answer(id, value) {
+  await api("POST", `requests/${id}`, patient, { answer: value });
+  draw();
+}
+
+function check(cert, item) {
+  const asks = cert.restrictions.length ? cert.restrictions.join(", ").toLowerCase() : "that you have none";
+  const say = {
+    pending: `They're asking about work restrictions. If you share, they'll see this (${asks}).`,
+    approved: `You shared your work restrictions (${asks}).`,
+    denied: "You kept your work restrictions private.",
+  }[item.request];
+  return el("li", {},
+    el("strong", { textContent: item.org }),
+    el("p", { className: "soft", textContent: `Checked ${time(item.checked_at)}` }),
+    say && el("p", { textContent: say }),
+    item.request && el("div", { className: "row" },
+      item.request !== "approved" && el("button", { textContent: "Share", onclick: () => answer(item.id, "approved") }),
+      item.request !== "denied" && el("button", { className: "plain", textContent: item.request === "approved" ? "Stop sharing" : "Keep private", onclick: () => answer(item.id, "denied") })));
+}
+
+async function draw() {
+  const cert = await api("GET", "patient", patient);
+  const state = JSON.stringify(cert);
+  if (state === last) return;
+  last = state;
+  const link = `${location.origin}/v/${cert.code}`;
+  $("#cert").replaceChildren(
+    el("h2", { textContent: "Medical certificate" }),
+    ...(cert.status === "revoked" ? [el("p", { className: "error", textContent: "Your doctor revoked this certificate." })] : []),
+    facts([["Patient", cert.patient], ["Purpose", purpose(cert)], ["Dates", dates(cert)], ["Doctor", cert.doctor.name], ["PRC license", cert.doctor.license], ["Issued", day(cert.issued)]]),
+    qr(link),
+    el("p", { className: "soft", textContent: "Scan to check this certificate. It won't show the diagnosis." }));
+  $("#checks").replaceChildren(...(cert.checks.length ? cert.checks.map((item) => check(cert, item)) : [el("li", { className: "soft", textContent: "Nobody yet." })]));
+  $("#cert").hidden = $("#rest").hidden = false;
+}
+
+const tick = () => draw().then(() => { $("#error").textContent = ""; }, (error) => { $("#error").textContent = error.message; });
+tick();
+setInterval(tick, 2000);
+</script>
+</body>
+</html>
