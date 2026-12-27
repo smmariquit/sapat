@@ -16,17 +16,17 @@
 <label>Clinic passphrase <input type="password" name="passphrase" required autocomplete="current-password"></label>
 <button>Sign in</button>
 <p class="error" id="signin-error" role="alert"></p>
-<p class="soft">Just looking? <a href="/desk">Open the practice desk</a>. It needs no passphrase.</p>
+<p class="soft"><a href="/desk">Open the practice desk</a></p>
 </form>
 <div id="work" hidden>
-<h1 id="title">Practice desk</h1>
-<p class="soft" id="about" style="margin-top:var(--space-xs)">You're the doctor of a made-up clinic that only this browser can open. It's cleared after 7 days.</p>
+<h1 id="title">Doctor’s desk</h1>
+<p class="soft" id="about" style="margin-top:var(--space-xs)" hidden>Use fictional patient details only.</p>
 <div class="desk">
 <section>
 <h2><svg class="mono" aria-hidden="true"><use href="/mono.svg#pen"/></svg>Issue a certificate</h2>
 <form id="issue">
 <label id="patient">Patient </label>
-<p class="note" id="chart">Sample chart entry<br><strong id="example"></strong><br>The certificate leaves this out.</p>
+<p class="note" id="chart">The diagnosis stays on the chart.<br><strong id="example"></strong></p>
 <label>Purpose <select name="kind"><option value="rest">Needs rest</option><option value="fit">Fit to work or study</option></select></label>
 <div class="dates"><label>From <input type="date" name="from" required></label><label>To <input type="date" name="to" required></label></div>
 <fieldset><legend>Work restrictions</legend>
@@ -56,7 +56,7 @@
 <div class="row"><button type="button" class="danger" id="yes">Cancel certificate</button><button type="button" class="plain" id="no" autofocus>Keep it</button></div>
 </div>
 </dialog>
-<footer class="foot"><p>This is a prototype. The clinic, the doctor and the patients are made up.</p><a href="https://github.com/smmariquit/sapat">Source code</a></footer>
+<footer class="foot"><p>This demo uses fictional records.</p><a href="https://github.com/smmariquit/sapat">Source code</a></footer>
 <script type="module">
 import { $, el, api, during, practiceCerts, saved, save, dates, purpose, PRACTICE } from "/app.js";
 import { ROSTER } from "/roster.js";
@@ -110,7 +110,7 @@ async function draw() {
 if (clinic) {
   $("#chart").hidden = true;
   $("#title").textContent = "Clinic desk";
-  $("#about").textContent = "This is a prototype. Please don't type a real patient's details.";
+  $("#about").hidden = false;
   $("#out").hidden = false;
 }
 $("#out button").onclick = async () => { await api("DELETE", "session"); draw(); };
