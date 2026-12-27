@@ -2,6 +2,8 @@
   "name": "sapat",
   "account_id": "847a37119fd03f8765b62a6775a6c204",
   "main": "src/index.js",
+  "workers_dev": true,
+  "routes": [{ "pattern": "sapat.stimmie.dev", "custom_domain": true }],
   "compatibility_date": "2026-05-01",
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/v/*", "/p/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "sapat", "database_id": "6b315c2e-5b65-42e3-9548-d0923ef12c11" }],

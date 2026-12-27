@@ -1,6 +1,6 @@
 # Sapat
 
-[Try Mia’s certificate](https://sapat.h-847.workers.dev/try) in a fictional clinic. Don’t enter real patient data.
+[Try Mia’s certificate](https://sapat.stimmie.dev/try) in a fictional clinic. Don’t enter real patient data.
 
 Mia needs three days off. Her employer can check the dates without seeing her diagnosis or doctor’s name. Her doctor also recommends avoiding night shifts. Mia chooses whether to share that advice with each browser that asks.
 
@@ -11,7 +11,7 @@ Mia needs three days off. Her employer can check the dates without seeing her di
 3. Switch to **Manager** and choose **Check as manager**. The certificate number stays the same. The manager has to ask separately.
 4. Switch back to **HR**. Choose **Stop sharing** on Mia’s side. Watch the note disappear.
 
-The demo simulates two browsers with separate keys. You can also open the QR link in another browser to check the result. The [practice desk](https://sapat.h-847.workers.dev/desk) issues and cancels sample certificates. Each visitor gets a separate practice desk. New practice sessions clean up records older than seven days.
+The demo simulates two browsers with separate keys. You can also open the QR link in another browser to check the result. The [practice desk](https://sapat.stimmie.dev/desk) issues and cancels sample certificates. Each visitor gets a separate practice desk. New practice sessions clean up records older than seven days.
 
 ## What the check proves
 
