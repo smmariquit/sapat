@@ -39,7 +39,7 @@
 </section>
 </div>
 <div class="demo-foot">
-<p class="soft small">HR and the manager use separate browser keys to check the same fictional record.</p>
+<p class="soft small">This demo simulates HR and a manager opening the same work copy in separate browsers. All records are fictional.</p>
 <button type="button" class="plain" id="cancel" disabled>Cancel as doctor</button>
 </div>
 </main>
@@ -106,7 +106,7 @@ function view(second, fresh = false) {
   if (!fresh && manager === second) return;
   manager = second;
   $("#hr").title = second ? "Manager check" : "HR check";
-  $("#guide").textContent = second ? "Check the same certificate as the manager." : "Check as HR, then ask about shifts and duties.";
+  $("#guide").textContent = second ? "Open the same work copy as the manager." : "Check the dates as HR, then ask about shifts and duties.";
   $("#hr").style.visibility = "hidden";
   $("#hr").contentWindow.location.replace(`/v/${current().code}?as=${second ? "manager" : "hr"}`);
 }

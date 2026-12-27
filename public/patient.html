@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Your medical certificate</title>
+<title>Sapat work copy</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
@@ -19,7 +19,6 @@
 </div>
 <div class="sheet" id="cert" hidden></div>
 <p class="noprint small soft" id="doctor" hidden></p>
-<p class="noprint" id="print" hidden><button type="button" class="plain" onclick="print()">Print work copy</button></p>
 </main>
 <footer class="foot"><p>This demo uses fictional records.</p><a href="https://github.com/smmariquit/sapat">Source code</a></footer>
 <script src="/qrcode.js"></script>
@@ -75,19 +74,22 @@ async function draw() {
   const current = revision;
   const cert = await api("GET", "patient", patient);
   if (current !== revision) return;
+  const link = `${location.origin}/v/${cert.code}`;
   part($("#cert"), [cert.code, cert.status], () => [
     el("div", { className: `verdict ${cert.status}` },
-      el("h2", { textContent: "Sample work certificate" }),
+      el("div", { className: "row" },
+        el("h2", { textContent: "Sample work copy" }),
+        cert.status === "valid" && el("button", { type: "button", className: "plain noprint", textContent: "Print or save as PDF", onclick: () => print() })),
       cert.status === "cancelled" && el("p", { textContent: `Your doctor cancelled this on ${day(cert.cancelled)}.` })),
     el("div", {}, facts(cert)),
-    cert.status === "valid" && el("div", { className: "qr" }, qr(`${location.origin}/v/${cert.code}`),
+    cert.status === "valid" && el("div", { className: "qr" }, qr(link),
       el("div", { style: "flex:1 1 11rem" },
-        el("p", { textContent: "Scan to check the clinic record. This is a fictional example." }),
-        el("p", { className: "small soft", textContent: `They can also type ${number(cert.code)} at ${location.host}/v/` })))]);
-  part($("#viewers"), [cert.status, cert.viewers], () => (cert.viewers.length ? cert.viewers.map((item) => viewer(cert, item))
-    : el("li", { className: "soft", textContent: "Nobody has checked yet. Requests will appear here." })));
+        el("a", { href: link, target: "_blank", rel: "noopener noreferrer", textContent: "Check the clinic record" }),
+        el("p", { className: "small soft", textContent: `You can also enter ${number(cert.code)} at ${location.host}/v/` })))]);
+  part($("#viewers"), [cert.status, cert.viewers], () => cert.viewers.map((item) => viewer(cert, item)));
+  $("#rest").hidden = !cert.viewers.length;
   $("#doctor").textContent = `Your doctor is ${cert.doctor.name}, PRC ${cert.doctor.license}. The work copy leaves this out.`;
-  $("#doctor").hidden = $("#cert").hidden = $("#rest").hidden = $("#print").hidden = false;
+  $("#doctor").hidden = $("#cert").hidden = false;
 }
 
 const tick = () => draw().then(() => { $("#error").textContent = ""; }, (error) => { $("#error").textContent = error.message; });

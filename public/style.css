@@ -87,6 +87,9 @@ fieldset label { display: flex; align-items: center; gap: var(--space-sm); min-h
 .tag { color: var(--color-bad); font-weight: 700; }
 .qr { display: flex; flex-wrap: wrap; gap: var(--space-md); align-items: center; }
 .qr svg { display: block; width: 9rem; height: 9rem; }
+.qr a { font-weight: 700; }
+.qr p { margin-top: var(--space-xs); }
+#cert .verdict .row { justify-content: space-between; }
 dialog { max-width: 28rem; padding: var(--space-lg); border: 1px solid var(--color-ink); border-radius: var(--radius); color: inherit; }
 dialog::backdrop { background: var(--color-shade); }
 
@@ -175,11 +178,10 @@ body:has(.demo, .desk) { background: var(--color-light); }
 #viewers .pending button:first-child { min-width: 6rem; }
 #viewers li:not(:has(button)) { border-top: 0; }
 #viewers + p { margin-top: .5rem; }
-#viewers:has(li:only-child:not(:has(h2))) + p { display: none; }
 .framed main { padding: 0; font-size: 1rem; }
 .framed .sheet { border: none; border-radius: 0; }
 .framed .sheet > *, .framed #rest, .framed #find { padding: 1rem 1.25rem; }
-.framed #error:not(:empty), .framed #doctor, .framed #print { margin: 1rem; }
+.framed #error:not(:empty), .framed #doctor { margin: 1rem; }
 .framed #rest h1, .framed .verdict :is(h1,h2) { font-size: 1.38rem; }
 .framed #rest h1 { margin-bottom: .8rem; }
 .framed #rest .list li:not(:has(button)) { padding: .7rem 0; }

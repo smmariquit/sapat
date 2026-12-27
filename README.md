@@ -4,7 +4,15 @@
 
 Mia needs three days off. Her employer can check the dates without seeing her diagnosis or doctor’s name. Her doctor also recommends avoiding night shifts. Mia chooses whether to share that advice with each browser that asks.
 
-## Try the forwarded link
+## Where the work copy fits
+
+In [E-Konsulta’s certificate guide](https://www.ekonsultaclinic.ph/blog/online-medical-certificates-in-the-philippines-a-complete-guide-2025-update/), the doctor decides whether to issue a certificate in Step 3. In Step 4 the patient decides how to send it. The proposed addition to the [patient portal](https://ekonsultaclinic.ph/) is a work copy beside the original. The doctor still sets the dates. This demo runs independently.
+
+[OneHRIS](https://onehris.ph/Help/file-a-leave-request-employee-portal) lets HR and the leave approver see an attached PDF. The approver could be Mia’s supervisor. Both can check the dates. Permission to read her shift note stays separate.
+
+## Try the same attachment twice
+
+In Mia’s view, choose **Print or save as PDF**. In the print dialog, save the work copy as a PDF. Open its **Check the clinic record** link in two separate browser profiles, or try the two roles in the demo.
 
 1. Choose **Check as HR**, then **Ask about shifts and duties**.
 2. Read the preview on Mia’s side and choose **Share**. HR sees “No night shifts”.
