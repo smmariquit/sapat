@@ -13,9 +13,9 @@
 <main class="narrow stack">
 <p class="error" id="error" role="alert"></p>
 <div id="rest" class="noprint" hidden>
-<h1>Who checked it</h1>
+<h1><svg class="mono" aria-hidden="true"><use href="/mono.svg#bell"/></svg>Who checked it</h1>
 <ul class="list" id="viewers" aria-live="polite"></ul>
-<p class="soft small">Checkers enter their own names. Confirm who’s asking before you share.</p>
+<p class="soft small">Confirm who’s asking. Checkers type their own names.</p>
 </div>
 <div class="sheet" id="cert" hidden></div>
 <p class="noprint small soft" id="doctor" hidden></p>
@@ -45,28 +45,36 @@ function looked(looks) {
 }
 
 function viewer(cert, item) {
-  const asks = cert.restrictions.length ? `"${cert.restrictions.join(", ")}"` : `"There are no work restrictions"`;
+  const note = cert.restrictions.join(", ") || "No work restrictions";
   const say = cert.status === 'cancelled' ? 'This certificate was cancelled.' : {
-    pending: `They asked about work restrictions. They’ll see ${asks} if you share.`,
-    approved: `They can see ${asks}. Stopping access can’t erase copies.`,
+    pending: "They’re asking to see this note.",
+    approved: "They can see this note. Stopping access can’t erase copies.",
     denied: "You kept your work restrictions private.",
   }[item.request];
-  const answer = (label, value, plain) => {
-    const button = el("button", { type: "button", className: plain ? "plain" : "", textContent: label, onclick: () =>
-      during(button, async () => { await api("POST", `requests/${item.id}`, patient, { answer: value }); await draw(); }) });
-    return button;
-  };
-  return el("li", {},
+  const answer = (label, value, plain) => el("button", {
+    type: "button", className: plain ? "plain" : "", textContent: label,
+    onclick: (event) => during(event.currentTarget.closest("fieldset"), async () => {
+      await api("POST", `requests/${item.id}`, patient, { answer: value });
+      revision++;
+      await draw();
+    }),
+  });
+  const canAnswer = item.request && cert.status === "valid";
+  return el("li", { className: cert.status === "valid" ? item.request ?? "" : "" },
     el("h2", { textContent: item.org }),
-    el("p", { className: "soft", textContent: looked(item.looks) }),
+    el("p", { className: "small soft", textContent: looked(item.looks) }),
     say && el("p", { textContent: say }),
-    item.request && cert.status === "valid" && el("div", { className: "row" },
+    canAnswer && el("strong", { textContent: note }),
+    canAnswer && el("fieldset", { className: "row", ariaLabel: `Share the note with ${item.org}?` },
       item.request !== "approved" && answer("Share", "approved"),
       item.request !== "denied" && answer(item.request === "approved" ? "Stop sharing" : "Keep private", "denied", true)));
 }
 
+let revision = 0;
 async function draw() {
+  const current = revision;
   const cert = await api("GET", "patient", patient);
+  if (current !== revision) return;
   part($("#cert"), [cert.code, cert.status], () => [
     el("div", { className: `verdict ${cert.status}` },
       el("h2", { textContent: "Sample work certificate" }),
@@ -77,14 +85,14 @@ async function draw() {
         el("p", { textContent: "Scan to check the clinic record. This is a fictional example." }),
         el("p", { className: "small soft", textContent: `They can also type ${number(cert.code)} at ${location.host}/v/` })))]);
   part($("#viewers"), [cert.status, cert.viewers], () => (cert.viewers.length ? cert.viewers.map((item) => viewer(cert, item))
-    : el("li", { className: "soft", textContent: "Nobody has checked this certificate yet." })));
+    : el("li", { className: "soft", textContent: "Nobody has checked yet. Requests will appear here." })));
   $("#doctor").textContent = `Your doctor is ${cert.doctor.name}, PRC ${cert.doctor.license}. The work copy leaves this out.`;
   $("#doctor").hidden = $("#cert").hidden = $("#rest").hidden = $("#print").hidden = false;
 }
 
 const tick = () => draw().then(() => { $("#error").textContent = ""; }, (error) => { $("#error").textContent = error.message; });
 tick();
-poll(tick);
+poll(() => { if (!$("#viewers fieldset:disabled")) tick(); });
 </script>
 </body>
 </html>

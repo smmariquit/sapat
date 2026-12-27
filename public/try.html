@@ -9,12 +9,12 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="top"><a class="name" href="/">Sapat</a><a href="/desk">Doctor’s desk</a></header>
+<header class="top"><a class="name" href="/">Sapat</a><a class="desk-link" href="/desk"><svg class="mono" aria-hidden="true"><use href="/mono.svg#pen"/></svg>Doctor’s desk</a></header>
 <main class="demo">
 <div class="try-head">
 <div>
 <h1>Who can see the shift note?</h1>
-<p id="guide" role="status">Check the certificate as HR, then ask the patient to share.</p>
+<p id="guide" role="status">Preparing the practice clinic…</p>
 </div>
 <div class="row">
 <select id="who" aria-label="Practice patient" disabled></select>
@@ -23,22 +23,23 @@
 </div>
 <p class="error" id="error" role="alert"></p>
 <div class="windows" id="windows" hidden>
-<section id="work">
-<div class="panel-title"><h2>At work</h2>
-<div class="row" role="group" aria-label="Simulated browsers">
-<button type="button" id="first" aria-pressed="true">HR</button>
-<button type="button" id="second" aria-pressed="false">Manager</button>
-</div></div>
-<iframe id="hr" title="HR check"></iframe>
-<a class="jump" href="#mine" id="toMine">Go to the patient</a>
-</section>
+<div class="panel-title" id="roles">
+<h2><svg class="mono" aria-hidden="true"><use href="/mono.svg#work"/></svg>At work</h2>
+<div id="switcher" role="group" aria-label="Demo views">
+<svg aria-hidden="true" viewBox="0 0 220 44" preserveAspectRatio="none"><path/></svg>
+<button type="button" id="first" aria-pressed="true" aria-controls="hr">HR</button>
+<button type="button" id="second" aria-pressed="false" aria-controls="hr">Manager</button>
+<button type="button" id="private" aria-pressed="false" aria-controls="patient">Patient</button>
+</div>
+</div>
+<div class="panel-title" id="private-title"><h2><svg class="mono" aria-hidden="true"><use href="/mono.svg#lock"/></svg><span id="whose">Patient</span></h2></div>
+<section id="work"><iframe id="hr" title="HR check"></iframe></section>
 <section id="mine">
-<div class="panel-title"><h2 id="whose">Patient</h2><a class="jump" href="#work">Back to work</a></div>
 <iframe id="patient" title="Patient's private view"></iframe>
 </section>
 </div>
 <div class="demo-foot">
-<p class="soft small">This demo uses fictional records. HR and Manager simulate two browsers opening the same link. In real use, anyone on the same browser profile shares its access.</p>
+<p class="soft small">This demo uses fictional records. HR and Manager simulate separate browsers. Anyone using the same browser profile shares its access.</p>
 <button type="button" class="plain" id="cancel" disabled>Cancel as doctor</button>
 </div>
 </main>
@@ -46,6 +47,9 @@
 import { $, el, api, during, newPractice, practiceCerts, saved, PRACTICE } from "/app.js";
 let certs = [];
 let manager = false;
+let lastCheck;
+const narrow = matchMedia("(max-width: 820px)");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const current = () => certs.find((c) => c.code === $("#who").value);
 for (const frame of [$("#hr"), $("#patient")]) {
   frame.onload = () => {
@@ -55,12 +59,54 @@ for (const frame of [$("#hr"), $("#patient")]) {
   };
 }
 
-function view(second) {
+// Shipbits Goo Tabs, with separate leading and trailing edges.
+function capsule(head, tail) {
+  const left = Math.min(head, tail) + 22;
+  const right = Math.max(head, tail) + 88;
+  const mid = (left + right) / 2;
+  const waist = 15 * (1 - Math.exp(-Math.abs(head - tail) / 48));
+  const reach = (right - left) * 0.26;
+  return [
+    `M ${left} 0`,
+    `C ${left + reach} 0 ${mid - reach} ${waist} ${mid} ${waist}`,
+    `S ${right - reach} 0 ${right} 0`,
+    `A 22 22 0 0 1 ${right} 44`,
+    `C ${right - reach} 44 ${mid + reach} ${44 - waist} ${mid} ${44 - waist}`,
+    `S ${left + reach} 44 ${left} 44`,
+    `A 22 22 0 0 1 ${left} 0 Z`,
+  ].join(" ");
+}
+
+let head = 0, tail = 0, motion;
+function select(index, instant = false) {
+  const buttons = [...$("#switcher").querySelectorAll("button")];
+  buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(index === i)));
+  $("#windows").classList.toggle("private", index === 2);
+  $("#switcher svg").setAttribute("viewBox", narrow.matches ? "0 0 330 44" : "0 0 220 44");
+  cancelAnimationFrame(motion);
+  const start = performance.now();
+  const target = index * 110;
+  const fromHead = head, fromTail = tail;
+  function step(now) {
+    const elapsed = instant || reduced.matches ? 400 : now - start;
+    const ease = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+    head = fromHead + (target - fromHead) * ease(elapsed / 235);
+    tail = fromTail + (target - fromTail) * ease((elapsed - 60) / 280);
+    $("#switcher path").setAttribute("d", capsule(head, tail));
+    if (elapsed < 340) motion = requestAnimationFrame(step);
+  }
+  step(start);
+  guide();
+}
+narrow.onchange = () => select(Number(manager), true);
+
+function view(second, fresh = false) {
+  if (fresh || manager !== second) lastCheck = null;
+  select(Number(second), fresh);
+  if (!fresh && manager === second) return;
   manager = second;
-  $("#first").setAttribute("aria-pressed", String(!second));
-  $("#second").setAttribute("aria-pressed", String(second));
   $("#hr").title = second ? "Manager check" : "HR check";
-  $("#guide").textContent = second ? "Open the forwarded link as the manager. What did HR’s permission cover?" : "Check as HR, then ask the patient about work restrictions.";
+  $("#guide").textContent = second ? "Check the same certificate as the manager." : "Check as HR, then ask about shifts and duties.";
   $("#hr").style.visibility = "hidden";
   $("#hr").contentWindow.location.replace(`/v/${current().code}?as=${second ? "manager" : "hr"}`);
 }
@@ -69,25 +115,33 @@ function open() {
   const cert = current();
   const first = cert.patient.split(" ")[0];
   $("#whose").textContent = `${first}’s private view`;
-  $("#toMine").textContent = `Go to ${first}’s view`;
+  $("#private").textContent = first;
   $("#patient").style.visibility = "hidden";
   $("#patient").contentWindow.location.replace(`/p/?${cert.code}#${saved("practice")[cert.code].key}`);
   $("#cancel").disabled = cert.status === "cancelled";
-  view(false);
+  view(false, true);
 }
 
 window.addEventListener("message", (event) => {
   if (event.origin !== location.origin || event.source !== $("#hr").contentWindow || event.data?.code !== current()?.code || event.data.manager !== manager) return;
-  const { request, status } = event.data;
-  const first = current().patient.split(" ")[0];
-  const message = status === "cancelled" ? "The clinic cancelled this record. Start over to try again."
-    : request === "pending" ? `Decide as ${first}. You can preview exactly what they’ll see.`
-    : request === "approved" ? (manager ? "The manager has separate permission. Try stopping it." : "Now switch to Manager and check the same link.")
-    : request === "denied" ? "The dates still show. The work restrictions stay private."
-    : manager ? "The manager can check the dates. Sharing with HR didn’t share the note here."
-    : "Ask about work restrictions. Watch the request appear on the patient’s side.";
-  if ($("#guide").textContent !== message) $("#guide").textContent = message;
+  lastCheck = event.data;
+  guide();
 });
+
+function guide() {
+  if (!lastCheck) return;
+  const { request, status } = lastCheck;
+  const first = current().patient.split(" ")[0];
+  const actor = manager ? "Manager" : "HR";
+  const message = status === "cancelled" ? "The clinic cancelled this record. Start over to try again."
+    : narrow.matches && $("#windows").classList.contains("private") ? (request === "pending" ? "Preview the note before you decide." : `Switch back to ${actor} to see what’s visible.`)
+    : request === "pending" ? (narrow.matches ? `Choose ${first} to answer the request.` : `Decide as ${first}. You can preview the exact words before sharing.`)
+    : request === "approved" ? (manager ? "The manager has separate permission. Try stopping it." : "Switch to Manager and check the same link.")
+    : request === "denied" ? "The dates still show. The work restrictions stay private."
+    : manager ? "The manager can check the dates but still needs permission for the note."
+    : "Ask about shifts and duties to send a request.";
+  if ($("#guide").textContent !== message) $("#guide").textContent = message;
+}
 
 async function start() {
   certs = (await practiceCerts()).filter((cert) => saved("practice")[cert.code]);
@@ -100,6 +154,7 @@ async function start() {
 
 $("#first").onclick = () => view(false);
 $("#second").onclick = () => view(true);
+$("#private").onclick = () => select(2);
 $("#who").onchange = open;
 $("#again").onclick = (event) => during(event.currentTarget, async () => { history.replaceState(null, "", "/try"); await newPractice(); await start(); });
 $("#cancel").onclick = async (event) => {

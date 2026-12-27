@@ -29,12 +29,19 @@
   --space-xl: 3.5rem;
   --space-2xl: 6rem;
 
-  --radius: 6px;
+  --radius: 10px;
   --dur: 180ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-}
-:root {
   --color-night: oklch(0.225 0.055 263);
   --color-light: oklch(0.965 0.01 240);
-  --shadow: 0 8px 24px oklch(0.22 0.05 263 / .1);
+  --shadow: 0 2px 4px oklch(.22 .05 263 / .05), 0 12px 35px oklch(.22 .05 263 / .08);
+  --graphite-face: linear-gradient(#5c5c5c, #4b4b4b 28%, #393939 70%, #2d2d2d);
+  --graphite-rim: linear-gradient(#959595, #737373, #414141, #626262);
+  --graphite-recess: linear-gradient(#1c1c1c, #252525, #323232);
+  --graphite-base: #242424;
+  --graphite-shadow: 0 2px 3.4px rgb(9 9 9 / .24), inset 0 1px 1px rgb(255 255 255 / .14);
+  --color-clear: transparent;
+  --color-quiet: oklch(0.89 0.022 240);
+  --color-night-edge: oklch(0.345 0.052 260);
+  --radius-sheet: 16px;
 }

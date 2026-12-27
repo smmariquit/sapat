@@ -12,12 +12,12 @@
 <header class="top sky"><a class="name" href="/">Sapat</a></header>
 <main class="narrow stack">
 <form id="find" hidden>
-<div class="stack"><h1>Check a certificate</h1><p>Type the number printed under the QR code.</p></div>
+<div class="stack"><h1><svg class="mono" aria-hidden="true"><use href="/mono.svg#clipboard"/></svg>Check a certificate</h1><p>Type the number printed under the QR code.</p></div>
 <label>Certificate number <input name="code" maxlength="20" required autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
 <button>Find it</button>
 </form>
 <form id="who" hidden>
-<div class="stack"><h1>Who's checking?</h1><p>The patient will see this name and when you looked.</p></div>
+<div class="stack"><h1><svg class="mono" aria-hidden="true"><use href="/mono.svg#work"/></svg>Who’s checking?</h1><p>The patient will see this name and the time of your visit.</p></div>
 <label>Company or role <input name="org" maxlength="80" required autocomplete="organization"></label>
 <button>Check certificate</button>
 </form>
@@ -93,7 +93,9 @@ async function refresh(headers = {}) {
       shown = false;
       $("#who").org.value = framed ? (manager ? "Shift manager" : "Acme HR") : localStorage.getItem("org") ?? "";
       if (framed) {
-        $("#who").org.readOnly = true;
+        $("#who label").hidden = true;
+        $("#who h1").lastChild.textContent = manager ? "You’re the shift manager" : "You’re checking for HR";
+        $("#who p").textContent = `The patient will see “${$("#who").org.value}” and the time you checked. The diagnosis stays private.`;
         $("#who button").textContent = manager ? "Check as manager" : "Check as HR";
       }
       $("#who").hidden = false;

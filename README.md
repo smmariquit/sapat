@@ -40,3 +40,5 @@ Open http://localhost:8790 and run `npm test` in a second terminal. Tests use th
 The original code is MIT licensed. See LICENSE. The QR code library in public/qrcode.js is by Kazuhiko Arase (MIT). IBM Plex Sans is by IBM (SIL Open Font License 1.1, public/fonts/OFL.txt).
 
 [Makati City Lights by jopetsy](https://commons.wikimedia.org/wiki/File:Makati_City_Lights_(Jopet_Sy)_-_Flickr.jpg) is [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). The site uses a WebP conversion cropped to fit the screen.
+
+The role selector adapts [Shipbits Goo Tabs](https://github.com/cadornajansen/shipbits/tree/a30e304bd75baf7efec694c3e6d6b2f6c25a8428/registry/components/goo-tabs) to native browser animation. The buttons use Shipbits Graphite materials. The Mono icons come from the same project. See [the MIT notice](SHIPBITS-LICENSE.txt).
