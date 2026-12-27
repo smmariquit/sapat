@@ -1,46 +1,42 @@
 # Sapat
 
-Sapat is a medical certificate that HR or a school can check online without learning the diagnosis. The patient sees who checked it and when, and decides whether to share work restrictions.
+[Try Mia’s certificate](https://sapat.h-847.workers.dev/try) in a fictional clinic. Don’t enter real patient data.
 
-Two certificates, one issued for depression and one for the flu, look the same to a checker apart from the patient's initials and the certificate number. The page has no field for the illness, and the database has no column for it.
+Mia needs three days off. Her employer can check the dates without seeing her diagnosis or doctor’s name. Her doctor also recommends avoiding night shifts. Mia chooses whether to share that advice with each browser that asks.
 
-This is a hackathon prototype. The clinic, the doctor, the license number and the patients are made up. Don't enter real health information.
+## Try the forwarded link
 
-## Try it
+1. Choose **Check as HR**, then **Ask about shifts and duties**.
+2. Read the preview on Mia’s side and choose **Share**. HR sees “No night shifts”.
+3. Switch to **Manager** and choose **Check as manager**. The certificate number stays the same. The manager has to ask separately.
+4. Switch back to **HR**. Choose **Stop sharing** on Mia’s side. Watch the note disappear.
 
-Open https://sapat.h-847.workers.dev. Every visitor gets a private practice clinic with made-up patients, and it's cleared after 7 days.
+The demo simulates two browsers with separate keys. You can also open the QR link in another browser to check the result. The [practice desk](https://sapat.h-847.workers.dev/desk) issues and cancels sample certificates. Each visitor gets a separate practice desk. New practice sessions clean up records older than seven days.
 
-- `/try` puts HR's page beside the patient's page.
-- `/desk` is the doctor's desk, where you issue and cancel certificates.
-- `/v/` checks a certificate by its number.
+## What the check proves
 
-## Run it
+The code retrieves a clinic record. Compare dates yourself. The optional name check compares normalized words and allows a middle initial for two-part names. It allows five attempts per browser. This demo doesn’t authenticate a doctor or prove a paper copy is genuine.
 
-You need Node 22 and Wrangler 4.36 or newer. Put a random `DESK_KEY` in `.dev.vars` first. It signs the cookies, and it's the passphrase for the clinic desk at `/desk?clinic`.
+- The work copy shows the full name. The verification page shows initials. Both show the dates, purpose, clinic, issue date and certificate number.
+- Only the private patient view shows the doctor’s name and license. The print layout excludes them. A clinic name or a shared restriction can still give clues.
+- The database holds names, dates, purpose, work restrictions and check activity. There’s no diagnosis field. The practice desk uses fictional chart examples from a public JavaScript file.
+- Permission belongs to a browser key, not a verified person. Checkers supply their own labels. Sharing a browser profile shares access. Screenshots and saved copies can outlast permission.
+- The page checks for updates every two seconds while visible. Reloads within a minute and background refreshes within an hour don’t create extra views.
+- The issuing desk has the private patient link. A real deployment would need separate patient authentication, clinician accounts and verified employers. No employer has piloted this workflow.
+
+## Run locally
+
+Use Node 22 and Wrangler 4.90 or newer. Set a random local DESK_KEY in .dev.vars. It signs desk cookies and serves as the clinic passphrase at /desk?clinic. Keep the file private.
 
 ```
 npm run db
 npm run dev
-npm test
 ```
 
-Open http://localhost:8790. The test needs the dev server running.
+Open http://localhost:8790 and run `npm test` in a second terminal. Tests use the local development database by default.
 
-## How it handles privacy
+## Credits
 
-- The doctor's browser keeps the diagnosis. The server never receives it.
-- The database does hold the patient's name, dates, purpose and work restrictions.
-- A checker sees initials, dates, purpose, doctor, license number and clinic. They can type the name on their copy to see if it matches, with five tries.
-- Each checker needs the patient's approval to see work restrictions, and the patient can take it back.
-- Only the desk that issued a certificate can cancel it.
+The original code is MIT licensed. See LICENSE. The QR code library in public/qrcode.js is by Kazuhiko Arase (MIT). IBM Plex Sans is by IBM (SIL Open Font License 1.1, public/fonts/OFL.txt).
 
-## What it can't do yet
-
-- Checkers type their own company name, and nobody verifies it.
-- The check never reads the paper. A person still has to compare the dates.
-- HR can look up the doctor's name and guess the specialty.
-- The clinic desk has one shared passphrase, not an account per doctor.
-
-## License
-
-Original code is MIT licensed, see LICENSE. The QR code library in `public/qrcode.js` is by Kazuhiko Arase (MIT). IBM Plex Sans in `public/fonts` is by IBM, under the SIL Open Font License 1.1 (see `public/fonts/OFL.txt`).
+[Makati City Lights by jopetsy](https://commons.wikimedia.org/wiki/File:Makati_City_Lights_(Jopet_Sy)_-_Flickr.jpg) is [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/). The site uses a WebP conversion cropped to fit the screen.

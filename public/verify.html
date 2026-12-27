@@ -18,23 +18,25 @@
 </form>
 <form id="who" hidden>
 <div class="stack"><h1>Who's checking?</h1><p>The patient will see this name and when you looked.</p></div>
-<label>Your company or school <input name="org" maxlength="80" required autocomplete="organization"></label>
+<label>Company or role <input name="org" maxlength="80" required autocomplete="organization"></label>
 <button>Check certificate</button>
 </form>
 <div class="sheet" id="result" hidden>
 <div class="verdict" id="verdict" role="status"></div>
 <div id="facts"></div>
-<div id="name"></div>
-<div id="ask"></div>
+<div id="ask" aria-live="polite"></div>
+<details id="check"><summary>Check the name on your copy</summary><div id="name"></div></details>
 </div>
-<p class="soft" id="none" hidden>There's no diagnosis on this page because the clinic's record doesn't hold one. If you need to know more, ask the patient.</p>
+<p class="soft" id="none" hidden>This is a sample record. No diagnosis or doctor’s name appears on the work copy.</p>
 <p class="error" id="error" role="alert"></p>
 </main>
 <footer class="foot"><p>This is a prototype. The clinic, the doctor and the patients are made up.</p><a href="https://github.com/smmariquit/sapat">Source code</a></footer>
 <script type="module">
 import { $, el, api, browserKey, during, part, poll, facts, day } from "/app.js";
 const code = decodeURIComponent(location.pathname.split("/")[2] ?? "");
-const viewer = { "x-viewer": browserKey("viewer") };
+const framed = self !== top;
+const manager = framed && location.search === "?as=manager";
+const viewer = { "x-viewer": browserKey(manager ? "practice-manager" : "viewer") };
 const path = `verify/${encodeURIComponent(code)}`;
 let shown = false;
 
@@ -54,29 +56,30 @@ function nameCheck(cert) {
 
 function restrictions(cert) {
   if (cert.request === "approved") return [
-    el("h2", { textContent: "Shared by the patient" }),
-    el("p", { textContent: cert.restrictions.length ? `${cert.restrictions.join(", ")}.` : "There are no work restrictions." })];
-  if (cert.request === "pending") return el("p", { textContent: "You asked about work restrictions. The patient hasn't answered yet." });
-  if (cert.request === "denied") return el("p", { textContent: "The patient chose not to share work restrictions." });
-  const button = el("button", { type: "button", className: "plain", textContent: "Ask about work restrictions", onclick: () =>
+    el("h2", { textContent: cert.restrictions.length ? cert.restrictions.join(", ") : "No work restrictions" }),
+    el("p", { textContent: `The patient shared this with ${cert.org} in this browser.` })];
+  if (cert.request === "pending") return el("p", { textContent: "The patient hasn’t answered your request yet." });
+  if (cert.request === "denied") return el("p", { textContent: "The patient has kept work restrictions private." });
+  const button = el("button", { type: "button", textContent: "Ask about shifts and duties", onclick: () =>
     during(button, async () => { await api("POST", `${path}/ask`, viewer); await refresh(); }) });
-  return [el("p", { textContent: "Do you need to adjust their work? The patient decides if you get an answer." }), button];
+  return [el("p", { textContent: "Work restrictions are private." }), button];
 }
 
 function show(cert) {
   const valid = cert.status === "valid";
   part($("#verdict"), [cert.status], () => [
-    el("h1", { textContent: valid ? "Matches the clinic's record" : "Cancelled by the doctor" }),
-    el("p", { textContent: valid ? "Compare these details with the copy you were given." : `Don't accept it. The doctor cancelled it on ${day(cert.cancelled)}.` })]);
+    el("h1", { textContent: valid ? "Sample record found" : "Cancelled by the doctor" }),
+    el("p", { textContent: valid ? `Checked as ${cert.org}. Compare the dates with your copy.` : `Don't accept it. The doctor cancelled it on ${day(cert.cancelled)}.` })]);
   $("#verdict").className = `verdict ${cert.status}`;
   part($("#facts"), cert.code, () => facts(cert));
   part($("#name"), [cert.nameOk, cert.nameTriesLeft], () => nameCheck(cert));
   $("#name").className = cert.nameOk ? "note good" : "";
-  part($("#ask"), [cert.request, cert.restrictions], () => restrictions(cert));
+  part($("#ask"), [valid, cert.request, cert.restrictions], () => valid ? restrictions(cert) : []);
   $("#ask").className = `stack ${cert.request === "approved" ? "note" : ""}`;
-  $("#name").hidden = $("#ask").hidden = !valid;
+  $("#check").hidden = $("#ask").hidden = !valid;
   $("#who").hidden = true;
   $("#result").hidden = $("#none").hidden = false;
+  if (framed) parent.postMessage({ manager, code: cert.code, request: cert.request, status: cert.status }, location.origin);
   shown = true;
 }
 
@@ -85,14 +88,24 @@ async function refresh(headers = {}) {
     show(await api("GET", path, { ...viewer, ...headers }));
     $("#error").textContent = "";
   } catch (error) {
+    $("#result").hidden = $("#none").hidden = true;
     if (error.status === 403) {
-      $("#who").org.value = localStorage.getItem("org") ?? "";
+      shown = false;
+      $("#who").org.value = framed ? (manager ? "Shift manager" : "Acme HR") : localStorage.getItem("org") ?? "";
+      if (framed) {
+        $("#who").org.readOnly = true;
+        $("#who button").textContent = manager ? "Check as manager" : "Check as HR";
+      }
       $("#who").hidden = false;
     } else if (error.status === 404) {
+      shown = false;
       $("#find").hidden = false;
       $("#find").code.value = code;
       $("#error").textContent = "The clinic has no certificate with this number. Check the number against your copy.";
-    } else $("#error").textContent = error.message;
+    } else {
+      shown = true;
+      $("#error").textContent = error.message;
+    }
   }
 }
 
@@ -100,7 +113,7 @@ $("#find").onsubmit = (event) => { event.preventDefault(); location.href = `/v/$
 $("#who").onsubmit = (event) => {
   event.preventDefault();
   const org = event.target.org.value;
-  during(event.submitter, async () => { show(await api("POST", path, viewer, { org })); localStorage.setItem("org", org); });
+  during(event.submitter, async () => { show(await api("POST", path, viewer, { org })); if (!framed) localStorage.setItem("org", org); });
 };
 if (code) refresh(); else $("#find").hidden = false;
 poll(() => { if (shown) refresh({ "x-poll": "1" }); });

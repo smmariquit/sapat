@@ -26,7 +26,7 @@
 <h2>Issue a certificate</h2>
 <form id="issue">
 <label id="patient">Patient </label>
-<label>Diagnosis <input name="diagnosis" maxlength="80" autocomplete="off"><span class="hint">This stays in your browser. The server never gets it.</span></label>
+<p class="note" id="chart">Sample chart entry<br><strong id="example"></strong><br>The certificate leaves this out.</p>
 <label>Purpose <select name="kind"><option value="rest">Needs rest</option><option value="fit">Fit to work or study</option></select></label>
 <div class="dates"><label>From <input type="date" name="from" required></label><label>To <input type="date" name="to" required></label></div>
 <fieldset><legend>Work restrictions</legend>
@@ -74,7 +74,7 @@ form.from.onchange = () => { if (form.to.value < form.from.value) form.to.value 
 $("#patient").append(clinic ? el("input", { name: "patient", maxLength: 80, required: true, autocomplete: "off" })
   : el("select", { name: "patient" }, ...ROSTER.map((p) => el("option", { value: p.name, textContent: p.name }))));
 if (!clinic) {
-  const fill = () => { form.diagnosis.value = ROSTER.find((p) => p.name === form.patient.value).diagnosis; };
+  const fill = () => { $("#example").textContent = ROSTER.find((p) => p.name === form.patient.value).diagnosis; };
   form.patient.value = "Jun Bautista";
   form.patient.onchange = fill;
   fill();
@@ -87,10 +87,9 @@ function item(cert) {
   return el("li", {},
     el("h3", { textContent: cert.patient }),
     el("p", { textContent: `${purpose(cert)}, ${dates(cert)}` }),
-    mine?.diagnosis && el("p", { className: "soft", textContent: `${mine.diagnosis} (only in this browser)` }),
     el("p", { className: "soft small", textContent: cert.viewers === 1 ? "Checked by 1 person" : cert.viewers ? `Checked by ${cert.viewers} people` : "Not checked yet" }),
     el("div", { className: "row" },
-      mine && el("a", { className: "button plain", href: `/p/#${mine.key}`, target: "_blank", rel: "opener", textContent: "Patient's copy" }),
+      mine && el("a", { className: "button plain", href: `/p/#${mine.key}`, target: "_blank", rel: "noopener", textContent: "Patient's copy" }),
       el("a", { className: "button plain", href: `/v/${cert.code}`, target: "_blank", textContent: "What HR sees" }),
       cert.status === "valid" ? cancel : el("span", { className: "tag", textContent: "Cancelled" })));
 }
@@ -109,6 +108,7 @@ async function draw() {
 }
 
 if (clinic) {
+  $("#chart").hidden = true;
   $("#title").textContent = "Clinic desk";
   $("#about").textContent = "This is a prototype. Please don't type a real patient's details.";
   $("#out").hidden = false;
@@ -124,7 +124,7 @@ form.onsubmit = (event) => {
   during(event.submitter, async () => {
     const patient = data.get("patient");
     const { code, key } = await api("POST", "certs", desk, { patient, kind: data.get("kind"), from: data.get("from"), to: data.get("to"), restrictions: data.getAll("restrictions") });
-    save(store, { ...saved(store), [code]: { key, patient, diagnosis: data.get("diagnosis") } });
+    save(store, { ...saved(store), [code]: { key, patient } });
     await draw();
     $("#list h3")?.scrollIntoView({ block: "nearest" });
   });

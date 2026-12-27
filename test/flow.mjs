@@ -41,6 +41,9 @@ const seen = await call("POST", `verify/${code}`, hr, { org: "Acme HR" });
 assert.equal(seen.body.status, "valid");
 assert.equal(seen.body.patient, "M•••• S••••");
 assert.equal(seen.body.restrictions, null);
+assert.equal(seen.body.clinic, "Sample Online Clinic");
+assert.ok(!/doctor|license|Reyes|diagnosis/i.test(JSON.stringify(seen.body)));
+assert.equal((await call("POST", `verify/${code}/name`, hr, { name: "Mia Cruz Santos Lopez" })).body.nameOk, false);
 assert.ok(!/SECRET|Santos|night/.test(JSON.stringify(seen.body)), "leaks nothing");
 assert.equal((await call("GET", `verify/${code.toLowerCase().replace(/(.{4})(?=.)/g, "$1-")}`, hr)).status, 200, "typed numbers work");
 assert.equal((await call("POST", `verify/${code}/name`, hr, { name: "Mia Reyes" })).body.nameOk, false);
@@ -49,6 +52,7 @@ assert.equal((await call("POST", `verify/${code}/name`, hr, { name: "mía r. SAN
 // Asking and answering.
 await call("POST", `verify/${code}/ask`, hr, {});
 const mine = (await call("GET", "patient", patient)).body;
+assert.ok(mine.doctor.license);
 assert.ok(!JSON.stringify(mine).includes("SECRET"));
 assert.equal(mine.viewers[0].org, "Acme HR");
 assert.equal(mine.viewers[0].looks.length, 1, "refreshing isn't a new look");
@@ -56,7 +60,11 @@ const id = mine.viewers[0].id;
 assert.equal((await call("POST", `requests/${id}`, { "x-patient": key() }, { answer: "approved" })).status, 404, "only the patient approves");
 await call("POST", `requests/${id}`, patient, { answer: "approved" });
 assert.deepEqual((await call("GET", `verify/${code}`, hr)).body.restrictions, ["No night shifts"]);
-const other = await call("POST", `verify/${code}`, { "x-viewer": key() }, { org: "Someone else" });
+const manager = { "x-viewer": key() };
+const other = await call("POST", `verify/${code}`, manager, { org: "Acme HR" });
+assert.equal(other.body.code, seen.body.code);
+assert.equal(other.body.request, null, "same company name cannot copy approval");
+assert.equal((await call("GET", "patient", patient)).body.viewers.length, 2);
 assert.equal(other.body.restrictions, null, "approval is per checker");
 await call("POST", `requests/${id}`, patient, { answer: "denied" });
 assert.equal((await call("GET", `verify/${code}`, hr)).body.restrictions, null, "patient can take it back");
@@ -66,6 +74,8 @@ const stranger = await call("POST", "practice", {}, {});
 assert.equal((await call("POST", `certs/${code}/cancel`, { "x-desk": "practice", cookie: stranger.cookie }, {})).status, 404, "only the issuing desk cancels");
 await call("POST", `certs/${code}/cancel`, desk, {});
 assert.equal((await call("GET", `verify/${code}`, hr)).body.status, "cancelled");
+assert.equal((await call("POST", `requests/${id}`, patient, { answer: "approved" })).status, 404);
+assert.equal((await call("POST", `verify/${code}/ask`, manager, {})).status, 409);
 assert.equal((await call("POST", "verify/nope", hr, { org: "Acme HR" })).status, 404);
 
 if (process.env.DESK_KEY) {

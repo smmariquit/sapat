@@ -1,5 +1,3 @@
-import { ROSTER } from "/roster.js";
-
 if (self !== top) document.documentElement.classList.add("framed");
 
 export const $ = (selector) => document.querySelector(selector);
@@ -29,14 +27,14 @@ export async function api(method, path, headers = {}, body = {}) {
   } catch {
     throw new Error("You're offline, or the site is. Check your connection and try again.");
   }
-  const data = await res.json();
+  const data = await res.json().catch(() => { throw new Error("The clinic couldn’t respond. Try again."); });
   if (!res.ok) throw Object.assign(new Error(data.error), { status: res.status });
   return data;
 }
 
-const long = { month: "long", day: "numeric", year: "numeric" };
-export const day = (iso) => new Date(iso.length === 10 ? `${iso}T00:00` : iso).toLocaleDateString("en-PH", long);
-export const time = (iso) => new Date(iso).toLocaleString("en-PH", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const long = { timeZone: "Asia/Manila", month: "long", day: "numeric", year: "numeric" };
+export const day = (iso) => new Date(iso.length === 10 ? `${iso}T00:00+08:00` : iso).toLocaleDateString("en-PH", long);
+export const time = (iso) => new Date(iso).toLocaleString("en-PH", { timeZone: "Asia/Manila", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 export const purpose = (cert) => (cert.kind === "rest" ? "Needs rest" : "Fit to work or study");
 export function dates({ from, to }) {
   if (from === to) return day(from);
@@ -46,8 +44,7 @@ export function dates({ from, to }) {
 export const number = (code) => code.replace(/(.{4})(?=.)/g, "$1-");
 
 export const facts = (cert) => el("dl", { className: "facts" }, ...[
-  ["Patient", cert.patient], ["Purpose", purpose(cert)], ["Dates", dates(cert)], ["Doctor", cert.doctor.name],
-  ["PRC license", cert.doctor.license], ["Clinic", cert.doctor.clinic], ["Issued", day(cert.issued)], ["Number", number(cert.code)],
+  ["Patient", cert.patient], ["Purpose", purpose(cert)], ["Dates", dates(cert)], ["Clinic", cert.clinic], ["Issued", day(cert.issued)], ["Number", number(cert.code)],
 ].flatMap(([term, value]) => [el("dt", { textContent: term }), el("dd", { textContent: value })]));
 
 // Redraw a part only when its own data changed, so nobody loses what they were typing.
@@ -82,7 +79,7 @@ export const PRACTICE = { "x-desk": "practice" };
 export async function newPractice() {
   const certs = await api("POST", "practice");
   save("practice", Object.fromEntries(certs.map(({ code, key, patient }) =>
-    [code, { key, patient, diagnosis: ROSTER.find((p) => p.name === patient)?.diagnosis }])));
+    [code, { key, patient }])));
 }
 
 export async function practiceCerts() {

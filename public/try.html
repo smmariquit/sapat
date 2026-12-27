@@ -3,77 +3,114 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Try Sapat as HR and as the patient</title>
+<title>Try Sapat as HR, a manager and a patient</title>
 <meta name="robots" content="noindex">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-<header class="top sky"><a class="name" href="/">Sapat</a><a class="button plain" href="/desk">Doctor&#39;s desk</a></header>
-<main>
+<header class="top"><a class="name" href="/">Sapat</a><a href="/desk">Doctor’s desk</a></header>
+<main class="demo">
 <div class="try-head">
-<div class="stack">
-<h1>Be HR, then be the patient</h1>
-<ol class="steps">
-<li>As HR, type any company name and check the certificate.</li>
-<li>Ask about work restrictions.</li>
-<li>Answer as the patient and watch what HR sees change.</li>
-</ol>
+<div>
+<h1>Who can see the shift note?</h1>
+<p id="guide" role="status">Check the certificate as HR, then ask the patient to share.</p>
 </div>
 <div class="row">
-<label>Patient <select id="who"></select></label>
+<select id="who" aria-label="Practice patient" disabled></select>
+<button type="button" class="plain" id="again">Start over</button>
 </div>
 </div>
 <p class="error" id="error" role="alert"></p>
-<div class="windows" id="windows">
-<section><h2>What HR sees</h2><iframe id="hr" title="What HR sees"></iframe></section>
-<section><h2 id="whose">What the patient sees</h2><iframe id="patient" title="What the patient sees"></iframe></section>
+<div class="windows" id="windows" hidden>
+<section id="work">
+<div class="panel-title"><h2>At work</h2>
+<div class="row" role="group" aria-label="Simulated browsers">
+<button type="button" id="first" aria-pressed="true">HR</button>
+<button type="button" id="second" aria-pressed="false">Manager</button>
+</div></div>
+<iframe id="hr" title="HR check"></iframe>
+<a class="jump" href="#mine" id="toMine">Go to the patient</a>
+</section>
+<section id="mine">
+<div class="panel-title"><h2 id="whose">Patient</h2><a class="jump" href="#work">Back to work</a></div>
+<iframe id="patient" title="Patient's private view"></iframe>
+</section>
 </div>
-<div class="row" style="margin-top:var(--space-lg)">
-<button type="button" class="plain" id="cancel">Cancel it as the doctor</button>
-<button type="button" class="plain" id="again">Start over with new certificates</button>
+<div class="demo-foot">
+<p class="soft small">This demo uses fictional records. HR and Manager simulate two browsers opening the same link. In real use, anyone on the same browser profile shares its access.</p>
+<button type="button" class="plain" id="cancel" disabled>Cancel as doctor</button>
 </div>
 </main>
-<footer class="foot"><p>This is a prototype. The clinic, the doctor and the patients are made up.</p><a href="https://github.com/smmariquit/sapat">Source code</a></footer>
 <script type="module">
 import { $, el, api, during, newPractice, practiceCerts, saved, PRACTICE } from "/app.js";
 let certs = [];
-
+let manager = false;
+const current = () => certs.find((c) => c.code === $("#who").value);
 for (const frame of [$("#hr"), $("#patient")]) {
   frame.onload = () => {
+    frame.style.visibility = "";
     const body = frame.contentDocument?.body;
     if (body) new ResizeObserver(() => { frame.style.height = `${body.offsetHeight + 2}px`; }).observe(body);
   };
 }
 
-function open() {
-  const cert = certs.find((c) => c.code === $("#who").value);
-  const first = cert.patient.split(" ")[0];
-  $("#whose").textContent = `What ${first} sees`;
-  // The query makes the frame reload, since a new hash alone wouldn't.
-  $("#hr").src = `/v/${cert.code}`;
-  $("#patient").src = `/p/?${cert.code}#${saved("practice")[cert.code].key}`;
-  $("#cancel").disabled = cert.status === "cancelled";
+function view(second) {
+  manager = second;
+  $("#first").setAttribute("aria-pressed", String(!second));
+  $("#second").setAttribute("aria-pressed", String(second));
+  $("#hr").title = second ? "Manager check" : "HR check";
+  $("#guide").textContent = second ? "Open the forwarded link as the manager. What did HR’s permission cover?" : "Check as HR, then ask the patient about work restrictions.";
+  $("#hr").style.visibility = "hidden";
+  $("#hr").contentWindow.location.replace(`/v/${current().code}?as=${second ? "manager" : "hr"}`);
 }
+
+function open() {
+  const cert = current();
+  const first = cert.patient.split(" ")[0];
+  $("#whose").textContent = `${first}’s private view`;
+  $("#toMine").textContent = `Go to ${first}’s view`;
+  $("#patient").style.visibility = "hidden";
+  $("#patient").contentWindow.location.replace(`/p/?${cert.code}#${saved("practice")[cert.code].key}`);
+  $("#cancel").disabled = cert.status === "cancelled";
+  view(false);
+}
+
+window.addEventListener("message", (event) => {
+  if (event.origin !== location.origin || event.source !== $("#hr").contentWindow || event.data?.code !== current()?.code || event.data.manager !== manager) return;
+  const { request, status } = event.data;
+  const first = current().patient.split(" ")[0];
+  const message = status === "cancelled" ? "The clinic cancelled this record. Start over to try again."
+    : request === "pending" ? `Decide as ${first}. You can preview exactly what they’ll see.`
+    : request === "approved" ? (manager ? "The manager has separate permission. Try stopping it." : "Now switch to Manager and check the same link.")
+    : request === "denied" ? "The dates still show. The work restrictions stay private."
+    : manager ? "The manager can check the dates. Sharing with HR didn’t share the note here."
+    : "Ask about work restrictions. Watch the request appear on the patient’s side.";
+  if ($("#guide").textContent !== message) $("#guide").textContent = message;
+});
 
 async function start() {
   certs = (await practiceCerts()).filter((cert) => saved("practice")[cert.code]);
+  if (!certs.length) throw new Error("Your practice session expired. Choose Start over.");
   $("#who").replaceChildren(...certs.map((cert) => el("option", { value: cert.code, textContent: cert.patient })));
-  const wanted = certs.find((c) => c.code === location.hash.slice(1)) ?? certs.find((c) => c.patient === "Mia Santos" && c.status === "valid") ?? certs[0];
-  $("#who").value = wanted.code;
+  $("#who").value = (certs.find((c) => c.code === location.hash.slice(1)) ?? certs.find((c) => c.patient === "Mia Santos") ?? certs[0]).code;
+  $("#who").disabled = $("#windows").hidden = false;
   open();
 }
 
+$("#first").onclick = () => view(false);
+$("#second").onclick = () => view(true);
 $("#who").onchange = open;
 $("#again").onclick = (event) => during(event.currentTarget, async () => { history.replaceState(null, "", "/try"); await newPractice(); await start(); });
 $("#cancel").onclick = async (event) => {
   const button = event.currentTarget;
-  const code = $("#who").value;
+  const cert = current();
+  if (!confirm(`Cancel ${cert.patient}’s practice certificate? This can’t be undone.`)) return;
   await during(button, async () => {
-    await api("POST", `certs/${code}/cancel`, PRACTICE);
-    certs.find((c) => c.code === code).status = "cancelled";
+    await api("POST", `certs/${cert.code}/cancel`, PRACTICE);
+    cert.status = "cancelled";
   });
-  button.disabled = certs.find((c) => c.code === $("#who").value).status === "cancelled";
+  button.disabled = current().status === "cancelled";
 };
 start().catch((error) => { $("#error").textContent = error.message; });
 </script>

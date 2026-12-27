@@ -13,18 +13,20 @@
 <main class="narrow stack">
 <p class="error" id="error" role="alert"></p>
 <div id="rest" class="noprint" hidden>
-<h1 style="margin-bottom:var(--space-md)">Who checked it</h1>
-<ul class="list" id="viewers"></ul>
+<h1>Who checked it</h1>
+<ul class="list" id="viewers" aria-live="polite"></ul>
+<p class="soft small">Checkers enter their own names. Confirm who’s asking before you share.</p>
 </div>
 <div class="sheet" id="cert" hidden></div>
-<p class="noprint" id="print" hidden><button type="button" class="plain" onclick="print()">Print or save as PDF</button></p>
+<p class="noprint small soft" id="doctor" hidden></p>
+<p class="noprint" id="print" hidden><button type="button" class="plain" onclick="print()">Print work copy</button></p>
 </main>
 <footer class="foot"><p>This is a prototype. The clinic, the doctor and the patients are made up.</p><a href="https://github.com/smmariquit/sapat">Source code</a></footer>
 <script src="/qrcode.js"></script>
 <script type="module">
 import { $, el, api, during, part, poll, facts, day, time, number } from "/app.js";
 const key = location.hash.slice(1) || sessionStorage.getItem("patient") || "";
-sessionStorage.setItem("patient", key);
+if (self === top) sessionStorage.setItem("patient", key);
 if (location.hash) history.replaceState(null, "", "/p/");
 const patient = { "x-patient": key };
 
@@ -44,9 +46,9 @@ function looked(looks) {
 
 function viewer(cert, item) {
   const asks = cert.restrictions.length ? `"${cert.restrictions.join(", ")}"` : `"There are no work restrictions"`;
-  const say = {
-    pending: `They're asking about work restrictions. If you share, they'll see ${asks} and nothing else.`,
-    approved: `They can see ${asks}.`,
+  const say = cert.status === 'cancelled' ? 'This certificate was cancelled.' : {
+    pending: `They asked about work restrictions. They’ll see ${asks} if you share.`,
+    approved: `They can see ${asks}. Stopping access can’t erase copies.`,
     denied: "You kept your work restrictions private.",
   }[item.request];
   const answer = (label, value, plain) => {
@@ -58,7 +60,7 @@ function viewer(cert, item) {
     el("h2", { textContent: item.org }),
     el("p", { className: "soft", textContent: looked(item.looks) }),
     say && el("p", { textContent: say }),
-    item.request && el("div", { className: "row" },
+    item.request && cert.status === "valid" && el("div", { className: "row" },
       item.request !== "approved" && answer("Share", "approved"),
       item.request !== "denied" && answer(item.request === "approved" ? "Stop sharing" : "Keep private", "denied", true)));
 }
@@ -67,16 +69,17 @@ async function draw() {
   const cert = await api("GET", "patient", patient);
   part($("#cert"), [cert.code, cert.status], () => [
     el("div", { className: `verdict ${cert.status}` },
-      el("h2", { textContent: "Medical certificate" }),
+      el("h2", { textContent: "Sample work certificate" }),
       cert.status === "cancelled" && el("p", { textContent: `Your doctor cancelled this on ${day(cert.cancelled)}.` })),
     el("div", {}, facts(cert)),
     cert.status === "valid" && el("div", { className: "qr" }, qr(`${location.origin}/v/${cert.code}`),
       el("div", { style: "flex:1 1 11rem" },
-        el("p", { textContent: "HR scans this to check it. They won't see a diagnosis." }),
+        el("p", { textContent: "Scan to check the clinic record. This is a fictional example." }),
         el("p", { className: "small soft", textContent: `They can also type ${number(cert.code)} at ${location.host}/v/` })))]);
-  part($("#viewers"), cert.viewers, () => (cert.viewers.length ? cert.viewers.map((item) => viewer(cert, item))
-    : el("li", { className: "soft", textContent: "Nobody has checked it yet. When someone does, their name shows up here." })));
-  $("#cert").hidden = $("#rest").hidden = $("#print").hidden = false;
+  part($("#viewers"), [cert.status, cert.viewers], () => (cert.viewers.length ? cert.viewers.map((item) => viewer(cert, item))
+    : el("li", { className: "soft", textContent: "Nobody has checked this certificate yet." })));
+  $("#doctor").textContent = `Your doctor is ${cert.doctor.name}, PRC ${cert.doctor.license}. The work copy leaves this out.`;
+  $("#doctor").hidden = $("#cert").hidden = $("#rest").hidden = $("#print").hidden = false;
 }
 
 const tick = () => draw().then(() => { $("#error").textContent = ""; }, (error) => { $("#error").textContent = error.message; });

@@ -79,7 +79,10 @@ const plain = (name) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase
 function sameName(typed, actual) {
   const given = plain(typed);
   const wanted = plain(actual);
-  return [wanted[0], wanted.at(-1)].every((part) => given.includes(part));
+  if (!wanted.length) return false;
+  if (given.join(" ") === wanted.join(" ")) return true;
+  return wanted.length === 2 && given.length === 3 && given[1].length === 1 &&
+    given[0] === wanted[0] && given[2] === wanted[1];
 }
 
 const status = (cert) => (cert.cancelled_at ? "cancelled" : "valid");
@@ -93,7 +96,7 @@ const certView = (cert) => ({
   to: cert.date_to,
   issued: cert.issued_at,
   cancelled: cert.cancelled_at,
-  doctor: DOCTOR,
+  clinic: DOCTOR.clinic,
 });
 
 const viewerView = (cert, viewer) => ({
@@ -135,7 +138,7 @@ async function openPractice(db, id, now) {
   for (const seed of seeds(Date.parse(now))) {
     const code = newCode();
     const key = token();
-    const issued = `${seed.issued}T01:30:00.000Z`;
+    const issued = new Date(Math.min(Date.parse(now), Date.parse(`${seed.issued}T01:30:00.000Z`))).toISOString();
     statements.push(insertCert(db, { ...seed, code, patientHash: await hash(key), desk: id, issued, cancelled: seed.cancelled ? `${seed.issued}T06:00:00.000Z` : null, now }));
     if (seed.seenBy) {
       const viewer = await hash(token());
@@ -154,6 +157,7 @@ async function api(request, env, url, headers) {
   const path = url.pathname.slice(5).split("/");
   const db = env.DB;
   const now = new Date().toISOString();
+  if (!env.DESK_KEY) throw new Bad(503, "The clinic needs to finish setup.");
   if (request.method === "POST" && !request.headers.get("content-type")?.startsWith("application/json")) throw new Bad(415, "Send JSON.");
   const body = request.method === "POST" ? await request.json().catch(() => null) ?? {} : {};
   const route = `${request.method} /${path[0]}${path.length > 2 ? `/*/${path[2]}` : path.length > 1 ? "/*" : ""}`;
@@ -212,6 +216,7 @@ async function api(request, env, url, headers) {
       return {
         ...certView(cert),
         patient: cert.patient,
+        doctor: DOCTOR,
         restrictions: JSON.parse(cert.restrictions),
         viewers: viewers.results.map((v) => ({ ...v, looks: looks.results.filter((l) => l.viewer_id === v.id).map((l) => l.looked_at) })),
       };
@@ -219,7 +224,7 @@ async function api(request, env, url, headers) {
     case "POST /requests/*": {
       const answer = body.answer === "approved" ? "approved" : "denied";
       const { meta } = await db.prepare(
-        "UPDATE viewers SET request = ? WHERE id = ? AND request IS NOT NULL AND code = (SELECT code FROM certs WHERE patient_hash = ?)",
+        "UPDATE viewers SET request = ? WHERE id = ? AND request IS NOT NULL AND code = (SELECT code FROM certs WHERE patient_hash = ? AND cancelled_at IS NULL)",
       ).bind(answer, path[1], await secret(request, "x-patient")).run();
       if (!meta.changes) throw new Bad(404, "That request is gone.");
       return { ok: true };
@@ -251,9 +256,9 @@ async function api(request, env, url, headers) {
       return viewerView(cert, await findViewer(db, cert.code, key));
     }
     case "POST /verify/*/ask": {
-      const { meta } = await db.prepare("UPDATE viewers SET request = 'pending' WHERE code = ? AND viewer_hash = ? AND request IS NULL")
+      const { meta } = await db.prepare("UPDATE viewers SET request = 'pending' WHERE code = ? AND viewer_hash = ? AND request IS NULL AND EXISTS (SELECT 1 FROM certs WHERE certs.code = viewers.code AND cancelled_at IS NULL)")
         .bind(cleanCode(path[1]), await secret(request, "x-viewer")).run();
-      if (!meta.changes) throw new Bad(409, "You already asked.");
+      if (!meta.changes) throw new Bad(409, "This certificate was cancelled or you already asked.");
       return { ok: true };
     }
   }
